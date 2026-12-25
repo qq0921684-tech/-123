@@ -177,6 +177,23 @@
 .duel-result{font-size:22px;font-weight:1000;text-align:center;color:#ffe27a;text-shadow:0 2px 4px #502b00;margin-top:8px}
 @media(max-width:560px){.duel-arena{padding:10px;min-height:340px}.duel-fighter{padding:8px}.duel-stage{height:150px}.duel-creature{font-size:76px}}
 
+
+/* 單挑補強：使用玩家實際選擇史萊姆的色彩與稀有度外觀 */
+.duel-slime-art{position:relative;display:block;width:104px;height:82px;margin:0 auto 10px;border-radius:54% 54% 44% 44% / 62% 62% 38% 38%;background:radial-gradient(circle at 32% 22%,#fff 0 5%,var(--battle-slime-color) 28%,var(--battle-slime-color) 72%,rgba(0,0,0,.22) 100%);border:4px solid rgba(255,255,255,.9);box-shadow:inset -9px -9px 0 rgba(0,0,0,.12),0 9px 15px rgba(0,0,0,.25);}
+.duel-slime-art:before{content:"";position:absolute;left:25px;top:36px;width:9px;height:12px;border-radius:50%;background:#17334b;box-shadow:39px 0 #17334b;}
+.duel-slime-art:after{content:"";position:absolute;left:42px;top:53px;width:16px;height:8px;border-bottom:3px solid #17334b;border-radius:0 0 50% 50%;}
+.duel-slime-art[data-tier="3"]:after,.duel-slime-art[data-tier="4"]:after,.duel-slime-art[data-tier="5"]:after,.duel-slime-art[data-tier="6"]:after{content:"✦";left:72px;top:-18px;width:auto;height:auto;border:0;color:#fff2a8;font-size:30px;text-shadow:0 0 10px #fff;}
+.duel-creature{font-size:0!important;width:42%;display:flex;align-items:end;justify-content:center;}
+.duel-creature .duel-slime-art{animation:duelSlimeBob 1.35s ease-in-out infinite;}
+.duel-creature.right .duel-slime-art{animation-delay:.25s;}
+@keyframes duelSlimeBob{0%,100%{transform:translateY(0) scaleX(1)}50%{transform:translateY(-10px) scaleX(1.04)}}
+.duel-arena.attack-left .duel-creature.left .duel-slime-art{animation:duelSlimeAttack .55s ease;}
+.duel-arena.attack-left .duel-creature.right .duel-slime-art,.duel-arena.attack-right .duel-creature.left .duel-slime-art{animation:duelSlimeDamage .55s ease;}
+.duel-arena.attack-right .duel-creature.right .duel-slime-art{animation:duelSlimeAttack .55s ease;}
+@keyframes duelSlimeAttack{0%,100%{transform:translateX(0) scale(1)}45%{transform:translateX(34px) scale(1.13)}}
+@keyframes duelSlimeDamage{0%,100%{transform:translateX(0) rotate(0)}35%{transform:translateX(12px) rotate(13deg) scale(.86);filter:brightness(1.7)}}
+.duel-log{white-space:pre-line;max-height:130px;overflow:auto;}
+
 </style>
 </head>
 <body>
@@ -232,6 +249,9 @@
       <button class="menuBtn" data-tab="announcement">
         <span class="ico">📢</span><div class="nm">管理員公告</div><div class="sub">查看最新公告</div>
       </button>
+      <button class="menuBtn" data-tab="admin">
+        <span class="ico">👑</span><div class="nm">管理員專區</div><div class="sub">管理公告、玩家與獎勵</div>
+      </button>
     </div>
 
     <!-- 管理員公告專區 -->
@@ -259,6 +279,12 @@
         <div id="msg"></div>
       </div>
 
+</div>
+    </div>
+
+    <!-- 管理員專區（獨立入口） -->
+    <div id="tab-admin" class="zone hidden">
+      <div class="zoneHead"><div class="zoneHeadLeft"><span class="ico">👑</span><h2>管理員專區</h2></div></div>
       <!-- 管理員兌換區 -->
       <div class="card adminCard" style="margin-top:70px">
         <h3>🛡️ 管理員兌換區</h3>
@@ -309,7 +335,7 @@
             <h3>👑 玩家資料管理</h3>
             <div class="hint" style="color:#a0aec0">選取玩家即可查看其雲端存檔、金幣、史萊姆、卡片與最後存檔時間。</div>
             <div class="row"><select id="playerSelect"><option value="">載入玩家清單中……</option></select><button class="btn gray" id="refreshPlayersBtn">重新整理玩家</button><button class="btn red" id="deletePlayerBtn" disabled>🗑️ 刪除玩家資料</button></div>
-            <div class="hint" style="color:#ffd7a8;margin-top:8px">刪除會清除該玩家的雲端存檔；玩家下次進入時會從頭開始。這不會永久封鎖玩家。</div>
+            <div class="hint" style="color:#ffd7a8;margin-top:8px">刪除會清除該玩家的雲端存檔與排行榜來源資料；玩家下次進入時可重新開始，不會永久封鎖玩家。</div>
             <div id="playerDataDetails" class="hint" style="color:#fff;margin-top:14px">尚未載入玩家資料。</div>
             <div id="playerManagerMsg" class="hint" style="color:#a0aec0"></div>
           </div>
@@ -408,7 +434,6 @@
         <div style="font-size:18px;line-height:2">圍欄中的史萊姆：<b id="pfCount">0 / 10 隻</b></div>
         <div style="font-size:16px;line-height:1.8;color:#4a5568">場上名單：<span id="pfSlime">無</span></div>
         <div class="row" style="margin-top:18px">
-          <button class="btn" id="saveGameBtn">💾 儲存遊戲紀錄</button>
           <button class="btn red" id="clearGameBtn">🗑️ 清除遊戲紀錄</button>
         </div>
         <div id="saveMsg" class="hint" role="status"></div>
@@ -578,7 +603,6 @@ async function clearGameRecord() {
   }
 }
 
-document.getElementById('saveGameBtn').addEventListener('click', () => saveGame(false));
 window.addEventListener('pagehide', () => { if (started && !clearingGameRecord) { try { const data = {playerId:PLAYER_ID,playerName,packs,mailbox,collection,coins,usedCodes:[...usedCodes],nextSlimeId,nextMailId,savedAt:new Date().toISOString(),lastSeenAt:new Date().toISOString(),onlineAt:Date.now()}; localStorage.setItem(SAVE_KEY, JSON.stringify(data)); fetch(FIREBASE_DB_URL + '/players/' + PLAYER_ID + '.json', {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:true}); } catch (_) {} } });
 document.getElementById('clearGameBtn').addEventListener('click', clearGameRecord);
 
@@ -1199,6 +1223,7 @@ document.querySelectorAll('.menuBtn').forEach(b => b.onclick = () => {
   document.getElementById('tab-profile').classList.toggle('hidden', tab !== 'profile');
   document.getElementById('tab-shop').classList.toggle('hidden', tab !== 'shop');
   document.getElementById('tab-announcement').classList.toggle('hidden', tab !== 'announcement');
+  document.getElementById('tab-admin').classList.toggle('hidden', tab !== 'admin');
   document.getElementById('tab-duel').classList.toggle('hidden', tab !== 'duel');
   if (tab === 'duel') { refreshDuelOnline(); refreshDuelInbox(); refreshDuelBattle(); }
   if (tab === 'announcement') renderAnnouncement();
@@ -1635,11 +1660,27 @@ async function refreshDuelInbox() {
 async function answerDuel(inv,status){try{await dbRequest('duelInvites/'+PLAYER_ID+'/'+inv.id+'/status','PUT',status);refreshDuelInbox();}catch(e){alert('操作失敗：'+e.message);}}
 async function acceptDuel(inv){
   try{
-    const me=collection.find(x=>x.inPen); if(!me) throw new Error('你沒有在圍欄中的史萊姆');
-    const opponent=await dbRequest('players/'+inv.from); const foe=(opponent?.collection||[]).find(x=>x.inPen); if(!foe) throw new Error('對方目前沒有可出戰的史萊姆');
-    const a=slimePower(me),b=slimePower(foe); const battle={id:inv.id,players:{[PLAYER_ID]:playerName,[inv.from]:inv.fromName},slimes:{[PLAYER_ID]:{name:me.name,hp:a.hp,maxHp:a.hp,atk:a.atk,level:a.level},[inv.from]:{name:foe.name,hp:b.hp,maxHp:b.hp,atk:b.atk,level:b.level}},turn:inv.from,round:1,status:'active',log:['單挑開始！雙方史萊姆登場。'],createdAt:Date.now()};
-    await dbRequest('duelBattles/'+inv.id,'PUT',battle); await dbRequest('duelInvites/'+PLAYER_ID+'/'+inv.id+'/status','PUT','accepted'); await dbRequest('duelInvites/'+inv.from+'/'+inv.id+'/status','PUT','accepted'); duelCurrentBattleId=inv.id; refreshDuelBattle();
+    const own=collection.filter(x=>x&&x.inPen);
+    if(!own.length) throw new Error('你沒有在圍欄中的史萊姆');
+    const opponent=await dbRequest('players/'+inv.from);
+    const foe=(opponent?.collection||[]).filter(x=>x&&x.inPen);
+    if(!foe.length) throw new Error('對方目前沒有可出戰的史萊姆');
+    const battle={id:inv.id,players:{[PLAYER_ID]:playerName,[inv.from]:inv.fromName},selectedSlimes:{},turn:inv.from,round:1,status:'selecting',log:['雙方已接受單挑，請各自選擇出戰史萊姆！'],createdAt:Date.now()};
+    await dbRequest('duelBattles/'+inv.id,'PUT',battle);
+    await dbRequest('duelInvites/'+PLAYER_ID+'/'+inv.id+'/status','PUT','accepted');
+    await dbRequest('duelInvites/'+inv.from+'/'+inv.id+'/status','PUT','accepted');
+    duelCurrentBattleId=inv.id; refreshDuelBattle();
   }catch(e){alert('無法接受邀請：'+e.message);}
+}
+async function confirmDuelSlime(battleId, slimeKey){
+  try{
+    const chosen=collection.find(x=>String(x.id??x.sid??x.name)===String(slimeKey) && x.inPen);
+    if(!chosen) throw new Error('找不到這隻史萊姆，請重新選擇。');
+    const power=slimePower(chosen);
+    const snapshot={name:chosen.name,color:chosen.color||'#5fe07a',hp:power.hp,maxHp:power.hp,atk:power.atk,level:power.level,rarity:chosen.rarity||'common'};
+    await dbRequest('duelBattles/'+battleId+'/selectedSlimes/'+PLAYER_ID,'PUT',snapshot);
+    await refreshDuelBattle();
+  }catch(e){alert('選擇失敗：'+e.message);}
 }
 let duelAutoTurnKey = '';
 let duelCleanupTimers = {};
@@ -1650,61 +1691,91 @@ async function runDuelAutoTurn(battle) {
   duelAutoTurnKey = key;
   setTimeout(async () => {
     try {
-      const latest = await dbRequest('duelBattles/' + battle.id);
-      if (!latest || latest.status !== 'active' || latest.turn !== PLAYER_ID ||
-          latest.round !== battle.round) return;
-      const ids = Object.keys(latest.players || {});
-      const other = ids.find(id => id !== PLAYER_ID);
-      const attacker = latest.slimes[PLAYER_ID];
-      const defender = latest.slimes[other];
-      if (!attacker || !defender) return;
-      const damage = Math.max(5, Math.round(attacker.atk * (0.85 + Math.random() * 0.3)));
-      defender.hp = Math.max(0, defender.hp - damage);
-      latest.lastAttacker = PLAYER_ID;
-      latest.log = (latest.log || []).concat([
-        (latest.players[PLAYER_ID] || '玩家') + ' 的 ' + attacker.name +
-        ' 自動使出攻擊，造成 ' + damage + ' 點傷害！'
-      ]).slice(-8);
-      if (defender.hp <= 0) {
-        latest.status = 'finished';
-        latest.winner = PLAYER_ID;
-        latest.log.push((latest.players[PLAYER_ID] || '玩家') + ' 獲勝！');
-        latest.finishedAt = Date.now();
-      } else {
-        latest.turn = other;
-        latest.round = Number(latest.round || 1) + 1;
+      for (let hit = 1; hit <= 3; hit++) {
+        const latest = await dbRequest('duelBattles/' + battle.id);
+        if (!latest || latest.status !== 'active' || latest.turn !== PLAYER_ID || latest.round !== battle.round) return;
+        const ids = Object.keys(latest.players || {});
+        const other = ids.find(id => id !== PLAYER_ID);
+        const attacker = latest.slimes && latest.slimes[PLAYER_ID];
+        const defender = latest.slimes && latest.slimes[other];
+        if (!attacker || !defender || defender.hp <= 0) return;
+        const damage = Math.max(3, Math.round(attacker.atk * (0.42 + Math.random() * 0.18)));
+        defender.hp = Math.max(0, defender.hp - damage);
+        latest.lastAttacker = PLAYER_ID;
+        latest.lastHitAt = Date.now();
+        latest.log = (latest.log || []).concat([
+          (latest.players[PLAYER_ID] || '玩家') + ' 的 ' + attacker.name +
+          ' 連擊第 ' + hit + ' 下，造成 ' + damage + ' 點傷害！'
+        ]).slice(-12);
+        if (defender.hp <= 0) {
+          latest.status = 'finished';
+          latest.winner = PLAYER_ID;
+          latest.log.push((latest.players[PLAYER_ID] || '玩家') + ' 獲勝！');
+          latest.finishedAt = Date.now();
+        }
+        await dbRequest('duelBattles/' + battle.id, 'PUT', latest);
+        await refreshDuelBattle();
+        if (latest.status === 'finished') return;
+        if (hit < 3) await new Promise(resolve => setTimeout(resolve, 620));
       }
-      await dbRequest('duelBattles/' + battle.id, 'PUT', latest);
+      const afterCombo = await dbRequest('duelBattles/' + battle.id);
+      if (!afterCombo || afterCombo.status !== 'active' || afterCombo.turn !== PLAYER_ID || afterCombo.round !== battle.round) return;
+      afterCombo.turn = Object.keys(afterCombo.players || {}).find(id => id !== PLAYER_ID);
+      afterCombo.round = Number(afterCombo.round || 1) + 1;
+      afterCombo.log = (afterCombo.log || []).concat(['連續攻擊結束，輪到對手行動！']).slice(-12);
+      await dbRequest('duelBattles/' + battle.id, 'PUT', afterCombo);
       await refreshDuelBattle();
-    } catch (e) { console.warn('單挑自動回合失敗', e); }
-  }, 1450);
+    } catch (e) {
+      console.warn('單挑連續攻擊失敗', e);
+      duelAutoTurnKey = '';
+    }
+  }, 650);
 }
 async function refreshDuelBattle(){
  const box=document.getElementById('duelBattle');if(!box)return;
  try{
   const all=await dbRequest('duelBattles')||{};
-  const battle=Object.values(all).filter(x=>x&&x.players&&x.players[PLAYER_ID]&&(x.status==='active'||x.status==='finished')).sort((a,b)=>b.createdAt-a.createdAt)[0];
-  if(!battle){box.innerHTML='<div class="hint">目前沒有進行中的單挑。接受邀請後，這裡會出現競技場。</div>';return;}
-  duelCurrentBattleId=battle.id;box.innerHTML='';
+  const battle=Object.values(all).filter(x=>x&&x.players&&x.players[PLAYER_ID]&&(x.status==='selecting'||x.status==='active'||x.status==='finished')).sort((a,b)=>b.createdAt-a.createdAt)[0];
+  if(!battle){box.innerHTML='<div class="hint">目前沒有進行中的單挑。接受邀請後，雙方先選擇出戰史萊姆。</div>';return;}
+  duelCurrentBattleId=battle.id;
   const ids=Object.keys(battle.players),mine=PLAYER_ID,other=ids.find(x=>x!==mine);
+  if(battle.status==='selecting'){
+    const selected=battle.selectedSlimes||{};
+    if(selected[mine]&&selected[other]){
+      const a=selected[mine],b=selected[other];
+      const ready={...battle,slimes:{[mine]:a,[other]:b},turn:ids[0],round:1,status:'active',log:(battle.log||[]).concat(['雙方選角完成！戰鬥開始！'])};
+      await dbRequest('duelBattles/'+battle.id,'PUT',ready); duelAutoTurnKey=''; return refreshDuelBattle();
+    }
+    box.innerHTML='';
+    const panel=document.createElement('div');panel.className='card';
+    const title=document.createElement('h3');title.textContent='⚔️ 選擇你的出戰史萊姆';panel.appendChild(title);
+    const help=document.createElement('div');help.className='hint';help.textContent='雙方各選一隻圍欄中的史萊姆。清單依等級由高到低排列；雙方都選好才會開始戰鬥。';panel.appendChild(help);
+    if(selected[mine]){const done=document.createElement('p');done.textContent='✅ 你已選擇：'+selected[mine].name+' Lv.'+selected[mine].level+'。等待對方選擇中…';panel.appendChild(done);}
+    else {
+      const list=collection.filter(x=>x&&x.inPen).slice().sort((a,b)=>(Number(b.level)||1)-(Number(a.level)||1));
+      const select=document.createElement('select');select.style.cssText='width:100%;margin:12px 0;padding:12px;border-radius:10px';
+      select.innerHTML='<option value="">選擇出戰史萊姆</option>';
+      list.forEach((sl,i)=>{const opt=document.createElement('option');opt.value=String(sl.id??sl.sid??sl.name);opt.textContent=sl.name+'　Lv.'+(Number(sl.level)||1);select.appendChild(opt);});
+      const btn=document.createElement('button');btn.className='btn';btn.textContent='確認出戰';btn.onclick=()=>{if(!select.value){alert('請先選擇一隻史萊姆。');return;}btn.disabled=true;confirmDuelSlime(battle.id,select.value);};
+      panel.append(select,btn);
+    }
+    const otherDone=document.createElement('p');otherDone.className='hint';otherDone.textContent=selected[other]?'✅ 對方已選好史萊姆。':'⏳ 等待對方選擇…';panel.appendChild(otherDone);box.appendChild(panel);return;
+  }
   const left=battle.slimes[mine],right=battle.slimes[other];
   const pct=x=>Math.max(0,Math.min(100,100*x.hp/x.maxHp));
   const arena=document.createElement('div');arena.className='duel-arena'+(battle.lastAttacker===mine?' attack-left':battle.lastAttacker===other?' attack-right':'');
-  arena.innerHTML=`<div class="duel-top"><div class="duel-fighter"><div class="duel-player"></div><div class="duel-slime-name"></div><div class="duel-hp"><i></i></div><small class="hp-label"></small></div><div class="duel-vs">VS</div><div class="duel-fighter enemy"><div class="duel-player"></div><div class="duel-slime-name"></div><div class="duel-hp"><i></i></div><small class="hp-label"></small></div></div><div class="duel-stage"><div class="duel-creature left">💧</div><div class="duel-round"></div><div class="duel-creature right">💎</div></div><div class="duel-log"></div><div class="duel-result"></div>`;
+  arena.innerHTML=`<div class="duel-top"><div class="duel-fighter"><div class="duel-player"></div><div class="duel-slime-name"></div><div class="duel-hp"><i></i></div><small class="hp-label"></small></div><div class="duel-vs">VS</div><div class="duel-fighter enemy"><div class="duel-player"></div><div class="duel-slime-name"></div><div class="duel-hp"><i></i></div><small class="hp-label"></small></div></div><div class="duel-stage"><div class="duel-creature left"><span class="duel-slime-art"></span></div><div class="duel-round"></div><div class="duel-creature right"><span class="duel-slime-art"></span></div></div><div class="duel-log"></div><div class="duel-result"></div>`;
   const fighters=arena.querySelectorAll('.duel-fighter');
-  [[fighters[0],mine,left],[fighters[1],other,right]].forEach(([el,id,sl])=>{el.querySelector('.duel-player').textContent=battle.players[id]||'玩家';el.querySelector('.duel-slime-name').textContent=sl.name+' Lv.'+sl.level;el.querySelector('.duel-hp i').style.width=pct(sl)+'%';el.querySelector('.hp-label').textContent='HP '+sl.hp+' / '+sl.maxHp;});
+  [[fighters[0],mine,left],[fighters[1],other,right]].forEach(([el,id,sl],index)=>{el.querySelector('.duel-player').textContent=battle.players[id]||'玩家';el.querySelector('.duel-slime-name').textContent=sl.name+' Lv.'+sl.level;el.querySelector('.duel-hp i').style.width=pct(sl)+'%';el.querySelector('.hp-label').textContent='HP '+sl.hp+' / '+sl.maxHp;const creature=arena.querySelector(index===0?'.duel-creature.left':'.duel-creature.right');const art=creature.querySelector('.duel-slime-art');const color=/^#[0-9a-f]{3,8}$/i.test(sl.color||'')?sl.color:'#5fe07a';const tier=(RARITY[sl.rarity]||RARITY.common).rank;art.style.setProperty('--battle-slime-color',color);art.dataset.tier=String(tier);art.setAttribute('aria-label',sl.name+' 的史萊姆');});
   arena.querySelector('.duel-round').textContent='第 '+battle.round+' 回合';
   arena.querySelector('.duel-log').textContent=(battle.log||[]).slice(-4).join('　');
   if(battle.status==='finished')arena.querySelector('.duel-result').textContent=(battle.players[battle.winner]||'玩家')+' 獲勝！🏆';
-  box.appendChild(arena);
+  box.innerHTML='';box.appendChild(arena);
   const status=document.createElement('div');status.className='hint';status.style.textAlign='center';status.style.marginTop='10px';
   status.textContent=battle.status==='finished'?'本場單挑已結束，戰鬥畫面即將清空。':'雙方正在自動對戰中，請欣賞史萊姆的戰鬥！';box.appendChild(status);
   if(battle.status==='active') runDuelAutoTurn(battle);
   if(battle.status==='finished' && !duelCleanupTimers[battle.id]){
-    duelCleanupTimers[battle.id]=setTimeout(async()=>{
-      try{await dbRequest('duelBattles/'+battle.id,'DELETE');}catch(e){}
-      duelAutoTurnKey='';delete duelCleanupTimers[battle.id];refreshDuelBattle();
-    },4500);
+    duelCleanupTimers[battle.id]=setTimeout(async()=>{try{await dbRequest('duelBattles/'+battle.id,'DELETE');}catch(e){}duelAutoTurnKey='';delete duelCleanupTimers[battle.id];refreshDuelBattle();},4500);
   }
  }catch(e){box.textContent='載入戰鬥失敗：'+e.message;}
 }
@@ -1822,6 +1893,7 @@ document.getElementById('deletePlayerBtn').onclick = async () => {
   msg.textContent = '正在刪除玩家資料……';
   try {
     await dbRequest('playerResets/' + targetId, 'PUT', {playerId:targetId, resetAt:new Date().toISOString()});
+    // 排行榜直接由 Firebase /players 即時計算；刪除玩家節點會同步移除數量榜與品質榜資料。
     await dbRequest('players/' + targetId, 'DELETE');
     msg.textContent = '已刪除「' + targetName + '」的雲端存檔；他下次進入時會重新開始，不會被封鎖。';
     await loadAdminPlayers();
