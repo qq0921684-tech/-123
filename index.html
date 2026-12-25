@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>史萊姆農場</title>
+<style>
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:#7ec850; font-family:"PingFang TC","Microsoft JhengHei",sans-serif; }
+  #farm { position:relative; width:100%; height:100vh; background:#7ec850; }
+  canvas { display:block; width:100%; height:100%; }
+  #careDock { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); z-index:5; width:min(92%,760px); display:flex; align-items:center; justify-content:center; gap:48px; flex-wrap:wrap; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; color:#fff; }
+  #careDock .careStatus { flex-basis:100%; text-align:center; font-size:14px; line-height:1.5; text-shadow:0 1px 2px #234; background:rgba(35,75,35,.72); padding:8px 14px; border-radius:14px; min-height:38px; transition:transform .15s, background .15s; }
+  #careDock .careStatus.flash { animation:careFlash .38s ease-out; background:rgba(255,248,210,.96); color:#4d672d; text-shadow:none; }
+  #careDock .careStatus.fade-out { opacity:0; transform:translateY(-5px); }
+  #careMetrics { flex-basis:100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; width:100%; }
+  #careMetrics .metric { padding:7px 5px; border-radius:10px; background:rgba(35,75,35,.72); color:#fff; text-align:center; font-size:12px; line-height:1.35; text-shadow:0 1px 2px #234; }
+  #careMetrics .metric strong { display:block; font-size:17px; }
+  #careMetrics .metric.good { background:rgba(30,110,55,.88); }
+  #careMetrics .metric.low { background:rgba(145,65,45,.88); }
+  @media(max-width:480px) { #careDock { gap:12px; bottom:10px; } #careDock button { padding:8px 10px; font-size:13px; } #careMetrics .metric { font-size:11px; } #careMetrics .metric strong { font-size:15px; } }
+  @keyframes careFlash { 0%{transform:scale(.94)} 65%{transform:scale(1.04)} 100%{transform:scale(1)} }
+  #careDock button { transition:transform .12s, filter .12s; }
+  #careDock button:active { transform:translateY(3px) scale(.96); filter:brightness(.94); box-shadow:0 0 0 rgba(0,0,0,0); }
+  #careDock button { border:0; border-radius:11px; padding:8px 13px; font-size:14px; font-weight:bold; background:#fff7d6; color:#4d672d; cursor:pointer; box-shadow:0 3px 0 rgba(0,0,0,.2); }
+  #careDock button:disabled { opacity:.45; cursor:not-allowed; }
+  #nameBox { position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; z-index:50; }
+  #nameCard { background:#fff8e1; border:6px solid #8b5a2b; border-radius:18px; padding:28px 34px; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,.4); max-width:86vw; }
+  #nameCard h2 { margin:0 0 6px; color:#5a3a1a; }
+  #nameCard p { margin:0 0 14px; color:#7a5a3a; }
+  #nameInput { font-size:20px; padding:8px 12px; border:3px solid #8b5a2b; border-radius:10px; text-align:center; width:220px; max-width:70vw; }
+  .btn { font-size:17px; padding:11px 26px; border:none; border-radius:14px; background:#5cc46a; color:#fff; cursor:pointer; box-shadow:0 4px 0 #3c9a4a; }
+  .btn:active { transform:translateY(3px); box-shadow:none; }
+  .btn.gray { background:#8a95a5; box-shadow:0 4px 0 #66707e; }
+  .btn.red { background:#e0645c; box-shadow:0 4px 0 #b24a43; }
+  .btn.orange { background:#e8a21a; box-shadow:0 4px 0 #b87e0e; }
+  .btn.sm { font-size:14px; padding:7px 14px; border-radius:10px; }
+  #startBtn { display:block; margin:18px auto 0; font-size:18px; }
+
+  /* 白色面板 */
+  #panel { background:#ffffff; min-height:80vh; padding:44px 20px 120px; border-top:8px solid #e3e7ee; }
+  #panelInner { max-width:880px; margin:0 auto; }
+
+  /* 大圖示選單 */
+  .menu { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:18px; margin-bottom:48px; }
+  .menuBtn { position:relative; border:none; border-radius:22px; padding:26px 16px; background:#f1f5f9; cursor:pointer; text-align:center; transition:.15s; box-shadow:0 6px 0 #dbe2ea; }
+  .menuBtn:hover { transform:translateY(-3px); }
+  .menuBtn.on { background:#e6f7e9; box-shadow:0 6px 0 #a9dcb2; }
+  .menuBtn .ico { font-size:48px; line-height:1; display:block; margin-bottom:10px; }
+  .menuBtn .nm { font-size:19px; font-weight:bold; color:#2d3748; }
+  .menuBtn .sub { font-size:13px; color:#718096; margin-top:4px; }
+  .mail-dot { position:absolute; top:12px; right:14px; background:#e0457b; color:#fff; font-size:13px; font-weight:bold; min-width:26px; height:26px; line-height:26px; border-radius:13px; padding:0 7px; box-shadow:0 3px 8px rgba(224,69,123,.45); }
+
+  /* 專區 */
+  .zone { margin-bottom:56px; }
+  .zoneHead { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; margin-bottom:22px; }
+  .zoneHeadLeft { display:flex; align-items:center; gap:14px; }
+  .zoneHead .ico { font-size:42px; }
+  .zoneHead h2 { margin:0; font-size:26px; color:#2d3748; }
+  .card { background:#f8f9fc; border:2px solid #e3e7ee; border-radius:20px; padding:28px; margin-bottom:28px; }
+  .cardHead { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:14px; }
+  .cardHead h3 { margin:0; color:#2d3748; font-size:20px; }
+  .card h3 { margin:0 0 14px; color:#2d3748; font-size:20px; }
+  .hint { color:#718096; font-size:15px; margin:6px 0 14px; line-height:1.6; }
+  .codes { display:flex; gap:14px; flex-wrap:wrap; margin:14px 0 22px; }
+  .code { font-family:monospace; font-size:18px; background:#fff3c4; border:2px dashed #e0b83a; border-radius:10px; padding:10px 16px; color:#7a5a00; cursor:pointer; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .row input, .row select { font-size:17px; padding:11px 14px; border:2px solid #cbd5e0; border-radius:12px; min-width:0; flex:1 1 180px; }
+  #msg, #mailMsg, #packMsg, #pfMsg { margin-top:16px; min-height:24px; font-weight:bold; font-size:17px; line-height:1.6; }
+  .ok { color:#2f9e44; } .bad { color:#d9480f; }
+
+  /* 信箱列表 */
+  .mail-list { display:flex; flex-direction:column; gap:12px; }
+  .mail-item { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; background:#fff; border:2px solid #e2e8f0; border-radius:14px; padding:16px 20px; }
+  .mail-item.claimed { opacity:.6; background:#f1f5f9; }
+  .mail-title { font-weight:bold; font-size:17px; color:#2d3748; }
+  .mail-reward { font-size:15px; color:#4a5568; margin-top:4px; }
+
+  /* 卡包 */
+  .packs { display:flex; gap:16px; flex-wrap:wrap; margin-top:10px; }
+  .pack { border-radius:16px; padding:16px 20px; color:#fff; text-align:center; min-width:110px; font-size:15px; }
+  .pack .pi { font-size:30px; display:block; }
+  .pack b { display:block; font-size:24px; margin:4px 0; }
+  .pack button { margin-top:8px; font-size:14px; padding:6px 14px; border:none; border-radius:10px; cursor:pointer; background:rgba(255,255,255,.92); color:#333; font-weight:bold; }
+  .r-common { background:#8a95a5; } .r-rare { background:#3b82d6; } .r-uncommon { background:#8e5bd6; }
+  .r-legend { background:#e8a21a; } .r-myth { background:#e0457b; } .r-admin { background:#222; }
+
+  /* 史萊姆收藏卡片（可點擊放入圍欄） */
+  .collection { display:flex; gap:16px; flex-wrap:wrap; margin-top:10px; }
+  .sl { position:relative; background:#fff; border:3px solid #ccc; border-radius:16px; padding:16px; text-align:center; min-width:130px; cursor:pointer; transition:.15s; user-select:none; }
+  .sl:hover { transform:translateY(-3px); box-shadow:0 6px 14px rgba(0,0,0,.08); }
+  .sl.in-pen { background:#f0fff4; box-shadow:0 0 0 3px #48bb78; }
+  .sl .badge { position:absolute; top:-10px; right:-8px; background:#2f9e44; color:#fff; font-size:12px; font-weight:bold; padding:3px 9px; border-radius:10px; box-shadow:0 2px 5px rgba(0,0,0,.2); }
+  .sl .sl-preview { position:relative; width:112px; height:100px; margin:0 auto 8px; display:flex; align-items:flex-end; justify-content:center; }
+  .sl .sl-body { position:relative; width:76px; height:61px; border-radius:52% 52% 43% 43% / 62% 62% 38% 38%; background:radial-gradient(circle at 32% 22%,#fff 0 5%,var(--slime-color) 28%,var(--slime-color) 72%,rgba(0,0,0,.16) 100%); border:3px solid var(--slime-outline); box-shadow:inset -7px -7px 0 rgba(0,0,0,.08),0 5px 5px rgba(0,0,0,.12); z-index:1; }
+  .sl .sl-body:before { content:""; position:absolute; left:17px; top:27px; width:7px; height:9px; border-radius:50%; background:#1b3a24; box-shadow:28px 0 #1b3a24; }
+  .sl .sl-body:after { content:""; position:absolute; left:31px; top:39px; width:12px; height:6px; border-bottom:2px solid #1b3a24; border-radius:0 0 50% 50%; }
+  .sl .sl-cheek { position:absolute; left:9px; top:41px; width:10px; height:6px; border-radius:50%; background:rgba(255,120,140,.65); z-index:2; box-shadow:42px 0 rgba(255,120,140,.65); }
+  .sl .sl-crown { position:absolute; z-index:3; top:0; left:39px; font-size:25px; filter:drop-shadow(0 2px 1px #9a741c); }
+  .sl .sl-horns { position:absolute; z-index:0; top:18px; left:12px; width:88px; text-align:center; font-size:23px; letter-spacing:24px; }
+  .sl .sl-sparkles { position:absolute; inset:0; color:var(--slime-outline); font-size:18px; font-weight:bold; }
+  .sl .sl-sparkles:before { content:"✦"; position:absolute; left:5px; top:28px; }
+  .sl .sl-sparkles:after { content:"✧"; position:absolute; right:5px; top:42px; }
+  .sl .sl-name { font-weight:bold; color:#2d3748; margin-bottom:2px; }
+  .sl small { color:#718096; display:block; }
+  .sl .act-tip { font-size:12px; color:#2f9e44; margin-top:6px; font-weight:bold; }
+  .sl:not(.in-pen) .act-tip { color:#718096; font-weight:normal; }
+  .hidden { display:none !important; }
+
+  /* 排行榜雙區排版 */
+  .rank-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:22px; }
+  .rank-list { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+  .rank-row { display:flex; align-items:center; justify-content:space-between; gap:12px; background:#fff; border:2px solid #e2e8f0; border-radius:14px; padding:14px 18px; }
+  .rank-row.me { background:#fffbeb; border-color:#f6ad55; box-shadow:0 4px 12px rgba(232,162,26,.15); }
+  .rank-left { display:flex; align-items:center; gap:12px; }
+  .rank-num { font-size:18px; font-weight:bold; min-width:34px; text-align:center; color:#4a5568; }
+  .rank-num.top1 { color:#d69e2e; font-size:22px; }
+  .rank-num.top2 { color:#718096; font-size:20px; }
+  .rank-num.top3 { color:#b7791f; font-size:19px; }
+  .rank-player { font-weight:bold; font-size:17px; color:#2d3748; }
+  .rank-me-tag { display:inline-block; margin-left:6px; font-size:12px; background:#ed8936; color:#fff; padding:2px 7px; border-radius:8px; vertical-align:middle; }
+  .rank-sub { font-size:13px; color:#718096; margin-top:2px; }
+  .rank-val { text-align:right; font-weight:bold; font-size:17px; color:#2d3748; }
+  .rarity-pill { display:inline-block; padding:3px 10px; border-radius:999px; color:#fff; font-size:13px; font-weight:bold; }
+
+  /* 史萊姆卡片依稀有度呈現不同質感 */
+  .sl { overflow:visible; }
+  .sl[data-rarity="common"] { background:linear-gradient(145deg,#ffffff,#effaf0); }
+  .sl[data-rarity="rare"] { background:linear-gradient(145deg,#ffffff,#e5f6ff); box-shadow:0 5px 16px rgba(49,130,206,.16); }
+  .sl[data-rarity="uncommon"] { background:linear-gradient(145deg,#ffffff,#f3e8ff); box-shadow:0 5px 18px rgba(142,91,214,.2); }
+  .sl[data-rarity="legend"] { background:linear-gradient(145deg,#fffdf2,#fff0bd); box-shadow:0 5px 20px rgba(232,162,26,.24); }
+  .sl[data-rarity="myth"] { background:linear-gradient(145deg,#fff4fa,#eadcff 55%,#d9f4ff); box-shadow:0 5px 22px rgba(224,69,123,.28); }
+  .sl[data-rarity="admin"] { background:linear-gradient(145deg,#343044,#171421); color:#fff; box-shadow:0 5px 24px rgba(30,20,45,.38); }
+  .sl[data-rarity="admin"] .sl-name, .sl[data-rarity="admin"] small { color:#fff; }
+  .sl .dot { position:relative; width:68px; height:52px; border:2px solid rgba(255,255,255,.8); box-shadow:inset -7px -7px 12px rgba(0,0,0,.12), inset 5px 5px 12px rgba(255,255,255,.65), 0 5px 10px rgba(0,0,0,.12); }
+  .sl[data-rarity="rare"] .dot { box-shadow:0 0 0 4px rgba(99,179,237,.15),0 0 18px rgba(49,130,206,.35),inset 0 0 12px rgba(255,255,255,.6); }
+  .sl[data-rarity="uncommon"] .dot { box-shadow:0 0 0 4px rgba(159,122,234,.15),0 0 20px rgba(159,122,234,.4),inset 0 0 12px rgba(255,255,255,.7); }
+  .sl[data-rarity="legend"] .dot { box-shadow:0 0 0 4px rgba(236,201,75,.2),0 0 22px rgba(236,201,75,.55),inset 0 0 12px rgba(255,255,255,.8); }
+  .sl[data-rarity="myth"] .dot { box-shadow:0 0 0 4px rgba(224,69,123,.16),0 0 25px rgba(159,122,234,.65),inset 0 0 14px rgba(255,255,255,.85); }
+  .sl[data-rarity="admin"] .dot { box-shadow:0 0 0 4px rgba(255,255,255,.12),0 0 25px rgba(255,255,255,.65),inset 0 0 14px rgba(255,255,255,.8); }
+
+  /* 管理員公告 */
+  .announcement-card { background:#fffdf3; border:2px solid #f2d27a; border-radius:18px; padding:22px; }
+  .announcement-body { white-space:pre-wrap; overflow-wrap:anywhere; color:#394454; font-size:16px; line-height:1.8; }
+  .announcement-empty { color:#8792a2; font-style:italic; }
+  .adminCard textarea { display:block; width:100%; min-height:110px; resize:vertical; margin-top:10px; padding:12px 14px; border:2px solid #3a4256; border-radius:12px; background:#2c3342; color:#fff; font:inherit; line-height:1.6; }
+  /* 管理員兌換區 */
+  .adminCard { background:#1f2430; border-color:#1f2430; color:#fff; }
+  .adminCard h3 { color:#fff; }
+  .adminCard .row input { background:#2c3342; border-color:#3a4256; color:#fff; }
+  table.adm { width:100%; border-collapse:collapse; margin-top:12px; font-size:15px; }
+  table.adm td, table.adm th { border-bottom:1px solid #3a4256; padding:9px 10px; text-align:left; }
+</style>
+</head>
+<body>
+
+<div id="nameBox">
+  <div id="nameCard">
+    <h2>歡迎來到史萊姆農場</h2>
+    <p>請輸入你的玩家名字</p>
+    <input id="nameInput" maxlength="10" placeholder="你的名字">
+    <button class="btn" id="startBtn">開始</button>
+  </div>
+</div>
+
+<div id="farm">
+  <canvas id="game"></canvas>
+  <div id="careDock">
+    <div class="careStatus" id="careStatus">先把史萊姆放進圍欄，就能照顧全部史萊姆！</div>
+    <div id="careMetrics" aria-live="polite">
+      <div class="metric"><span>🍎 飽食度平均</span><strong id="hungerMetric">--%</strong><span id="hungerCheck">尚未有史萊姆</span></div>
+      <div class="metric"><span>🫧 清潔度平均</span><strong id="cleanMetric">--%</strong><span id="cleanCheck">尚未有史萊姆</span></div>
+      <div class="metric"><span>💗 身體狀況平均</span><strong id="bodyMetric">--%</strong><span id="bodyCheck">尚未有史萊姆</span></div>
+    </div>
+    <button type="button" id="feedSlimeBtn" disabled>🍎 餵食</button>
+    <button type="button" id="cleanSlimeBtn" disabled>🫧 清洗</button>
+    <button type="button" id="petSlimeBtn" disabled>💗 摸摸</button>
+  </div>
+</div>
+
+<div id="panel">
+  <div id="panelInner">
+
+    <!-- 大圖示選單 -->
+    <div class="menu">
+      <button class="menuBtn on" data-tab="redeem">
+        <span class="ico">🎁</span><div class="nm">兌換代碼</div><div class="sub">輸入序號寄送至信箱</div>
+      </button>
+      <button class="menuBtn" data-tab="mail">
+        <span class="mail-dot hidden" id="mailBadge">0</span>
+        <span class="ico">📬</span><div class="nm">信箱</div><div class="sub">領取與開啟卡包</div>
+      </button>
+      <button class="menuBtn" data-tab="rank">
+        <span class="ico">🏆</span><div class="nm">排行榜</div><div class="sub">數量榜與品質榜</div>
+      </button>
+      <button class="menuBtn" data-tab="profile">
+        <span class="ico">🧑‍🌾</span><div class="nm">個人資料</div><div class="sub">管理圍欄與史萊姆收藏</div>
+      </button>
+      <button class="menuBtn" data-tab="shop">
+        <span class="ico">🏪</span><div class="nm">商店</div><div class="sub">用金幣購買卡包</div>
+      </button>
+      <button class="menuBtn" data-tab="announcement">
+        <span class="ico">📢</span><div class="nm">管理員公告</div><div class="sub">查看最新公告</div>
+      </button>
+    </div>
+
+    <!-- 管理員公告專區 -->
+    <div id="tab-announcement" class="zone hidden">
+      <div class="zoneHead"><div class="zoneHeadLeft"><span class="ico">📢</span><h2>管理員公告</h2></div></div>
+      <div class="announcement-card">
+        <div id="announcementDate" class="hint">最新公告</div>
+        <div id="firebaseStatus" class="hint">正在連接 Firebase……</div>
+        <div id="announcementContent" class="announcement-body announcement-empty" aria-live="polite">目前沒有管理員公告。</div>
+      </div>
+    </div>
+
+    <!-- 兌換代碼專區 -->
+    <div id="tab-redeem" class="zone">
+      <div class="zoneHead"><div class="zoneHeadLeft"><span class="ico">🎁</span><h2>兌換代碼</h2></div></div>
+
+      <div class="card">
+        <h3>🔑 輸入代碼</h3>
+        <div class="hint">點一下下面的提示碼，會自動填進輸入欄。兌換成功後，卡包會寄送到<b>「📬 信箱」</b>中領取。</div>
+        <div class="codes" id="hintCodes"></div>
+        <div class="row">
+          <input id="codeInput" placeholder="輸入兌換代碼" maxlength="24">
+          <button class="btn" id="redeemBtn">兌換</button>
+        </div>
+        <div id="msg"></div>
+      </div>
+
+      <!-- 管理員兌換區 -->
+      <div class="card adminCard" style="margin-top:70px">
+        <h3>🛡️ 管理員兌換區</h3>
+        <div id="adminGate">
+          <div class="row">
+            <input id="adminPw" type="password" autocomplete="off" placeholder="">
+            <button class="btn gray" id="adminBtn">進入</button>
+          </div>
+        </div>
+
+        <div id="adminPanel" class="hidden">
+          <div class="hint" style="color:#a0aec0">此遊戲會嘗試連接 Firebase Realtime Database；只有畫面顯示「Firebase 已連線」且儲存成功，才代表雲端同步成功。</div>
+
+          <div style="margin-top:22px"><b>📢 發布管理員公告</b></div>
+          <div class="hint" style="color:#a0aec0">發布後會寫入 Firebase，所有使用同一份遊戲的玩家都能讀取公告。</div>
+          <textarea id="adminAnnouncementInput" maxlength="1000" placeholder="輸入要讓玩家看到的公告內容……"></textarea>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" id="publishAnnouncementBtn">發布公告</button>
+            <button class="btn gray" id="clearAnnouncementBtn">撤下公告</button>
+          </div>
+          <div id="adminAnnouncementMsg" class="hint" style="color:#a0aec0"></div>
+
+          <div style="margin-top:22px"><b>領取管理員卡包</b></div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn red" id="giveAdminPack">🎴 寄一包管理員卡包到信箱</button>
+          </div>
+
+          <div style="margin-top:30px"><b>設定玩家獎勵</b>（發送至指定玩家的雲端信箱）</div>
+          <div class="row" style="margin-top:10px">
+            <input id="admTarget" placeholder="玩家名字">
+            <select id="admRarity">
+              <option value="common">普通卡包</option>
+              <option value="rare">稀有卡包</option>
+              <option value="uncommon">罕見卡包</option>
+              <option value="legend">傳奇卡包</option>
+              <option value="myth">神話卡包</option>
+              <option value="admin">管理員卡包</option>
+            </select>
+            <input id="admCount" type="number" min="1" value="1" style="max-width:100px">
+            <button class="btn" id="admSend">發放</button>
+          </div>
+          <div id="admMsg" class="hint" style="color:#a0aec0"></div>
+
+          <div style="margin-top:30px"><b>卡包抽取機率</b></div>
+          <table class="adm" id="oddsTable"></table>
+
+          <div class="card" style="margin-top:26px;background:#292f3d;border-color:#3a4256;color:#fff">
+            <h3>👑 玩家資料管理</h3>
+            <div class="hint" style="color:#a0aec0">選取玩家即可查看其雲端存檔、金幣、史萊姆、卡片與最後存檔時間。</div>
+            <div class="row"><input id="playerSearch" placeholder="搜尋玩家名稱"><button class="btn gray" id="refreshPlayersBtn">重新整理玩家</button></div>
+            <div class="row" style="margin-top:10px"><select id="playerSelect"><option value="">載入玩家清單中……</option></select></div>
+            <div id="playerDataDetails" class="hint" style="color:#fff;margin-top:14px">尚未載入玩家資料。</div>
+            <div id="playerManagerMsg" class="hint" style="color:#a0aec0"></div>
+          </div>
+          <div style="margin-top:26px"><button class="btn gray" id="adminOut">登出管理員</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 信箱專區 -->
+    <div id="tab-mail" class="zone hidden">
+      <div class="zoneHead">
+        <div class="zoneHeadLeft"><span class="ico">📬</span><h2>信箱</h2></div>
+        <button class="btn sm" id="claimAllBtn">一鍵領取全部</button>
+      </div>
+
+      <div class="card">
+        <h3>📩 獎勵信件</h3>
+        <div class="hint">兌換代碼或系統發放的卡包會寄到這裡，領取後即可在下方開啟。</div>
+        <div id="mailMsg"></div>
+        <div class="mail-list" id="mailList"></div>
+      </div>
+
+      <div class="card">
+        <div class="cardHead">
+          <h3>🎴 我的卡包（已領取）</h3>
+          <button class="btn sm orange" id="openAllPacksBtn">✨ 一鍵開啟全部卡包</button>
+        </div>
+        <div class="packs" id="packList"></div>
+        <div id="packMsg"></div>
+      </div>
+    </div>
+
+    <!-- 排行榜專區（雙區：最多數量 & 最高品質） -->
+    <div id="tab-rank" class="zone hidden">
+      <div class="zoneHead"><div class="zoneHeadLeft"><span class="ico">🏆</span><h2>農場排行榜</h2></div></div>
+      <div class="hint" style="margin-bottom:20px">即時統計你的史萊姆收藏數量與最高史萊姆品質，並與其他農場主比較（玩家排行榜會讀取 Firebase 中已儲存的玩家資料）。</div>
+
+      <div class="rank-grid">
+        <!-- 榜單一：史萊姆數量最多 -->
+        <div class="card" style="margin-bottom:0">
+          <h3>🟢 史萊姆數量最多榜</h3>
+          <div class="hint">依照玩家擁有的史萊姆總隻數排名</div>
+          <div class="rank-list" id="rankCountList"></div>
+        </div>
+
+        <!-- 榜單二：史萊姆品質最好 -->
+        <div class="card" style="margin-bottom:0">
+          <h3>👑 史萊姆品質最好榜</h3>
+          <div class="hint">依照玩家擁有的最高稀有度史萊姆排名（神話 &gt; 傳奇 &gt; 罕見 &gt; 稀有 &gt; 普通）</div>
+          <div class="rank-list" id="rankQualityList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 商店專區 -->
+    <div id="tab-shop" class="zone hidden">
+      <div class="zoneHead"><div class="zoneHeadLeft"><span class="ico">🏪</span><h2>史萊姆商店</h2></div></div>
+      <div class="card">
+        <div class="cardHead"><h3>🪙 我的金幣</h3><b id="shopCoins" style="font-size:22px;color:#b7791f">0 枚</b></div>
+        <div class="hint">單隻史萊姆的飽食度、清潔度、身體狀況必須連續維持高於 90% 達 30 秒，才會獲得 10 枚金幣。期間任一數值降到 90% 或以下，計時就會歸零；每次達標領取一次，重新達標可再次領取。</div>
+      </div>
+      <div class="card">
+        <h3>🎴 稀有卡包</h3>
+        <p class="hint">商店目前只販售這一種卡包。購買後立即開啟，獲得一隻史萊姆。</p>
+        <div style="font-size:18px;line-height:2">價格：<b>🪙 50 金幣</b></div>
+        <div class="hint">抽取機率：稀有 60%・罕見 30%・傳奇 10%</div>
+        <button class="btn orange" id="buyShopPackBtn">🛒 花費 50 金幣購買並開啟</button>
+        <div id="shopMsg" role="status"></div>
+      </div>
+    </div>
+
+    <!-- 個人資料專區 -->
+    <div id="tab-profile" class="zone hidden">
+      <div class="zoneHead"><div class="zoneHeadLeft"><span class="ico">🧑‍🌾</span><h2>個人資料</h2></div></div>
+      <div class="card">
+        <h3>👤 玩家資訊</h3>
+        <div style="font-size:18px;line-height:2">玩家名字：<b id="pfName"></b></div>
+        <div class="row" style="margin-top:10px">
+          <input id="newPlayerName" maxlength="10" placeholder="輸入新玩家名字" aria-label="新玩家名字">
+          <button class="btn sm" id="changePlayerNameBtn">✏️ 修改名字</button>
+        </div>
+        <div id="nameChangeMsg" class="hint" role="status"></div>
+        <div style="font-size:18px;line-height:2">圍欄中的史萊姆：<b id="pfCount">0 / 10 隻</b></div>
+        <div style="font-size:16px;line-height:1.8;color:#4a5568">場上名單：<span id="pfSlime">無</span></div>
+        <div class="row" style="margin-top:18px">
+          <button class="btn" id="saveGameBtn">💾 儲存遊戲紀錄</button>
+          <button class="btn red" id="clearGameBtn">🗑️ 清除遊戲紀錄</button>
+        </div>
+        <div id="saveMsg" class="hint" role="status"></div>
+      </div>
+      <div class="card">
+        <h3>🟢 我的史萊姆收藏</h3>
+        <div class="hint">點擊下方的史萊姆卡片，即可將牠<b>放進圍欄</b>或<b>收回休息</b>（圍欄一次最多 10 隻）。</div>
+        <div id="pfMsg"></div>
+        <div class="collection" id="collection"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ===== 設定 ===== */
+const MAX_PEN_SLIMES = 10;
+const ADMIN_PASSWORD = 'GM888';
+// Firebase Realtime Database（使用你提供的資料庫網址；目前依測試規則連線）
+const FIREBASE_DB_URL = 'https://project-7582553975857464313-default-rtdb.asia-southeast1.firebasedatabase.app';
+const PLAYER_ID_KEY = 'slimeFarmPlayerId_v1';
+const PLAYER_ID = (() => { let id = localStorage.getItem(PLAYER_ID_KEY); if (!id) { id = (crypto && crypto.randomUUID) ? crypto.randomUUID().replace(/-/g,'') : 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2); localStorage.setItem(PLAYER_ID_KEY, id); } return id; })();
+let firebaseConnected = false;
+let remoteSaveBusy = false;
+let remoteAnnouncement = null;
+let publicPlayersCache = {};
+let remoteSaveQueue = Promise.resolve();
+// 清除存檔期間禁止任何自動／離頁存檔，避免舊資料被寫回 Firebase。
+let clearingGameRecord = false;
+async function dbRequest(path, method='GET', body=null) {
+  const cleanPath = String(path || '').replace(/^\/+|\/+$/g, '');
+  const url = FIREBASE_DB_URL + (cleanPath ? '/' + cleanPath : '') + '.json';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: body === null ? {} : {'Content-Type':'application/json'},
+      body: body === null ? undefined : JSON.stringify(body),
+      cache:'no-store',
+      signal: controller.signal
+    });
+    const raw = await res.text();
+    if (!res.ok) {
+      let detail = raw;
+      try { const parsed = JSON.parse(raw); detail = parsed.error || raw; } catch (_) {}
+      throw new Error('Firebase HTTP ' + res.status + (detail ? '：' + detail : ''));
+    }
+    if (!raw || res.status === 204) return null;
+    try { return JSON.parse(raw); } catch (_) { throw new Error('Firebase 回傳格式不是有效 JSON'); }
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('連線逾時，請檢查網路或 Firebase 資料庫規則');
+    if (err instanceof TypeError) throw new Error('無法連到 Firebase，請檢查網路、資料庫網址及瀏覽器連線權限');
+    throw err;
+  } finally { clearTimeout(timeout); }
+}
+function updateDbStatus(ok, message='') {
+  firebaseConnected = !!ok;
+  const el = document.getElementById('firebaseStatus');
+  if (el) { el.textContent = ok ? '☁️ Firebase 已連線' : '⚠️ Firebase 尚未連線' + (message ? '：' + message : ''); el.className = 'hint ' + (ok ? 'ok' : 'bad'); }
+}
+const HINT_CODES = ['SLIME-HELLO', 'GREEN-FARM', 'PACK-START'];
+
+const CODES = {
+  'SLIME-HELLO': { rarity: 'common', count: 1 },
+  'GREEN-FARM':  { rarity: 'rare',   count: 1 },
+  'PACK-START':  { rarity: 'common', count: 3 },
+  'SECRET-MOON': { rarity: 'legend', count: 1 }
+};
+
+const RARITY = {
+  common:   { name: '普通', cls: 'r-common',   color: '#8a95a5', rank: 1 },
+  rare:     { name: '稀有', cls: 'r-rare',     color: '#3b82d6', rank: 2 },
+  uncommon: { name: '罕見', cls: 'r-uncommon', color: '#8e5bd6', rank: 3 },
+  legend:   { name: '傳奇', cls: 'r-legend',   color: '#e8a21a', rank: 4 },
+  myth:     { name: '神話', cls: 'r-myth',     color: '#e0457b', rank: 5 },
+  admin:    { name: '管理員', cls: 'r-admin',  color: '#222222', rank: 6 }
+};
+
+const ODDS = {
+  common:   { common:70, rare:25, uncommon:5,  legend:0,  myth:0 },
+  rare:     { common:30, rare:50, uncommon:17, legend:3,  myth:0 },
+  uncommon: { common:10, rare:35, uncommon:42, legend:12, myth:1 },
+  legend:   { common:0,  rare:15, uncommon:40, legend:38, myth:7 },
+  myth:     { common:0,  rare:0,  uncommon:25, legend:50, myth:25 },
+  admin:    { common:0,  rare:0,  uncommon:0,  legend:30, myth:70 }
+};
+
+const SLIMES = {
+  common:   [['草地色史萊姆','#5fe07a'],['晨露果凍君','#9be8d0'],['三葉草軟糰','#7ccf5a']],
+  rare:     [['薄荷氣泡球','#4fd1c5'],['天空藍布丁','#63b3ed'],['青蘋果布丁','#a3e635']],
+  uncommon: [['葡萄汽水球','#9f7aea'],['夕陽橘子凍','#f6ad55'],['蜜桃牛奶凍','#fbb6ce']],
+  legend:   [['黃金麥浪君','#ecc94b'],['月光牛奶糖','#e2e8f0'],['琥珀蜂蜜球','#dd9a1c']],
+  myth:     [['銀河果凍王','#6b46c1'],['彩虹星塵球','#f56565'],['深海極光凍','#2b6cb0']]
+};
+
+/* ===== 狀態 ===== */
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0;
+let playerName = '';
+let started = false;
+let isAdmin = false;
+let nextSlimeId = 1;
+let nextMailId = 1;
+let coins = 0;
+
+const packs = { common:0, rare:0, uncommon:0, legend:0, myth:0, admin:0 };
+const mailbox = [];
+const collection = [];
+const activeSlimes = [];
+const usedCodes = new Set();
+const SAVE_KEY = 'slimeFarmGameSave_v1';
+
+async function saveGame(silent=false) {
+  if (clearingGameRecord) return;
+  if (!started) { if (!silent) say('saveMsg', '請先開始遊戲，再儲存紀錄。', false); return; }
+  const data = {
+    playerId: PLAYER_ID, playerName, packs, mailbox, collection, coins,
+    usedCodes: [...usedCodes], nextSlimeId, nextMailId,
+    savedAt: new Date().toISOString(), lastSeenAt: new Date().toISOString()
+  };
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    remoteSaveQueue = remoteSaveQueue.catch(() => {}).then(() => dbRequest('players/' + PLAYER_ID, 'PUT', data));
+    await remoteSaveQueue;
+    updateDbStatus(true);
+    if (!silent) say('saveMsg', '遊戲紀錄已儲存並同步到 Firebase！', true);
+  } catch (err) {
+    updateDbStatus(false, err.message);
+    if (!silent) say('saveMsg', '本機已保存，但雲端同步失敗：' + err.message, false);
+  }
+}
+
+function restoreGameData(data) {
+  if (!data || typeof data !== 'object') return false;
+  playerName = String(data.playerName || playerName || '玩家').slice(0,10);
+  coins = Number(data.coins || 0);
+  Object.keys(packs).forEach(k => packs[k] = Number((data.packs || {})[k] || 0));
+  mailbox.splice(0, mailbox.length, ...((data.mailbox || []).filter(Boolean)));
+  collection.splice(0, collection.length, ...((data.collection || []).filter(Boolean)));
+  usedCodes.clear(); (data.usedCodes || []).forEach(x => usedCodes.add(x));
+  nextSlimeId = Number(data.nextSlimeId || (collection.length + 1));
+  nextMailId = Number(data.nextMailId || (mailbox.length + 1));
+  activeSlimes.splice(0, activeSlimes.length);
+  collection.filter(x => x.inPen).slice(0, MAX_PEN_SLIMES).forEach(x => spawnPenSlime(x));
+  return true;
+}
+
+async function clearGameRecord() {
+  if (clearingGameRecord) return;
+  if (!confirm('確定要清除遊戲紀錄嗎？\n這會刪除本機與 Firebase 的存檔，並重新開始遊戲，無法復原。')) return;
+  // 先鎖住所有新存檔，再等候已排入佇列的舊存檔完成，最後才刪除雲端資料。
+  clearingGameRecord = true;
+  const clearBtn = document.getElementById('clearGameBtn');
+  if (clearBtn) clearBtn.disabled = true;
+  try {
+    await remoteSaveQueue.catch(() => {});
+    await dbRequest('players/' + PLAYER_ID, 'DELETE');
+    localStorage.removeItem(SAVE_KEY);
+    location.reload();
+  } catch (e) {
+    clearingGameRecord = false;
+    if (clearBtn) clearBtn.disabled = false;
+    alert('遊戲紀錄未能完整清除：' + e.message + '。請確認資料庫連線後再試。');
+  }
+}
+
+document.getElementById('saveGameBtn').addEventListener('click', () => saveGame(false));
+window.addEventListener('pagehide', () => { if (started && !clearingGameRecord) { try { const data = {playerId:PLAYER_ID,playerName,packs,mailbox,collection,coins,usedCodes:[...usedCodes],nextSlimeId,nextMailId,savedAt:new Date().toISOString(),lastSeenAt:new Date().toISOString()}; localStorage.setItem(SAVE_KEY, JSON.stringify(data)); fetch(FIREBASE_DB_URL + '/players/' + PLAYER_ID + '.json', {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:true}); } catch (_) {} } });
+document.getElementById('clearGameBtn').addEventListener('click', clearGameRecord);
+
+/* ===== 農場 ===== */
+const STARTER_NAMES = ['草地色史萊姆','晨露果凍君','三葉草軟糰','薄荷氣泡球','青蘋果布丁'];
+const nameInput = document.getElementById('nameInput');
+const pen = { x: 0, y: 0, w: 0, h: 0 };
+let grass = [], flowers = [];
+
+function spawnPenSlime(item) {
+  if (activeSlimes.length >= MAX_PEN_SLIMES) return false;
+  const cx = pen.x + 60 + Math.random() * Math.max(40, pen.w - 120);
+  const cy = pen.y + 70 + Math.random() * Math.max(40, pen.h - 110);
+  activeSlimes.push({
+    id: item.id,
+    name: item.name,
+    color: item.color,
+    rarity: item.rarity,
+    x: cx,
+    y: cy,
+    tx: cx,
+    ty: cy,
+    t: Math.floor(Math.random() * 100),
+    squash: 0,
+    wait: 40 + Math.random() * 120,
+    face: Math.random() > 0.5 ? 1 : -1,
+    happy: 0,
+    hunger: typeof item.hunger === 'number' ? item.hunger : 100,
+    cleanliness: typeof item.cleanliness === 'number' ? item.cleanliness : 100,
+    bodyCondition: typeof item.bodyCondition === 'number' ? item.bodyCondition : 100
+  });
+  return true;
+}
+
+function removePenSlime(id) {
+  const idx = activeSlimes.findIndex(s => s.id === id);
+  if (idx !== -1) activeSlimes.splice(idx, 1);
+}
+
+function layout() {
+  const r = document.getElementById('farm').getBoundingClientRect();
+  W = cv.width = Math.floor(r.width);
+  H = cv.height = Math.floor(r.height);
+  const mx = Math.max(70, W * 0.1), top = Math.max(100, H * 0.18), bottom = Math.max(110, H * 0.17);
+  pen.x = mx; pen.y = top; pen.w = W - mx * 2; pen.h = H - top - bottom;
+
+  activeSlimes.forEach(s => {
+    s.x = Math.max(pen.x + 45, Math.min(pen.x + pen.w - 45, s.x));
+    s.y = Math.max(pen.y + 60, Math.min(pen.y + pen.h - 20, s.y));
+    s.tx = s.x; s.ty = s.y;
+  });
+
+  grass = []; flowers = [];
+  for (let i = 0; i < Math.floor(W * H / 7000); i++) grass.push({ x: Math.random()*W, y: Math.random()*H, s: 4+Math.random()*5 });
+  for (let i = 0; i < Math.floor(W * H / 16000); i++) {
+    const x = Math.random()*W, y = Math.random()*H;
+    if (x > pen.x-30 && x < pen.x+pen.w+30 && y > pen.y-70 && y < pen.y+pen.h+30) continue;
+    flowers.push({ x, y, c: ['#ff7aa8','#ffd84a','#ffffff','#b98cff'][i%4] });
+  }
+}
+window.addEventListener('resize', layout);
+layout();
+
+document.getElementById('startBtn').onclick = async () => {
+  const enteredName = nameInput.value.trim();
+  if (!enteredName) { alert('請先輸入玩家名字，才能開始遊戲！'); nameInput.focus(); return; }
+  playerName = enteredName;
+  let restored = false;
+  try {
+    const remote = await dbRequest('players/' + PLAYER_ID);
+    if (remote) { restored = restoreGameData(remote); updateDbStatus(true); }
+    else {
+      const local = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+      if (local) restored = restoreGameData(local);
+      updateDbStatus(true);
+    }
+  } catch (err) {
+    updateDbStatus(false, err.message);
+    try { const local = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (local) restored = restoreGameData(local); } catch (_) {}
+  }
+  if (!restored) {
+    const starterName = STARTER_NAMES[Math.floor(Math.random() * STARTER_NAMES.length)];
+    const starter = { id: nextSlimeId++, name: starterName, color: '#5fe07a', rarity: 'common', inPen: true, hunger: 100, cleanliness: 100, bodyCondition: 100, lastPetAt: 0, careRewardClaimed: false, careRewardSince: null };
+    collection.push(starter); spawnPenSlime(starter); addMail('新手農場見面禮', 'common', 1);
+  }
+  document.getElementById('nameBox').style.display = 'none';
+  document.getElementById('pfName').textContent = playerName;
+  started = true; layout(); updateProfileUI(); renderMailbox(); renderPacks(); renderCollection(); renderRankings(); updateCareDock();
+  saveGame(true);
+};
+nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('startBtn').click(); });
+
+document.getElementById('changePlayerNameBtn').addEventListener('click', () => {
+  const input = document.getElementById('newPlayerName');
+  const nextName = input.value.trim();
+  const message = document.getElementById('nameChangeMsg');
+  if (!nextName) {
+    message.textContent = '請輸入新的玩家名字。';
+    message.className = 'hint bad';
+    input.focus();
+    return;
+  }
+  if (nextName === playerName) {
+    message.textContent = '新名字與目前名字相同，沒有需要修改的地方。';
+    message.className = 'hint';
+    return;
+  }
+
+  const oldName = playerName;
+  playerName = nextName;
+  document.getElementById('pfName').textContent = playerName;
+  input.value = '';
+  message.textContent = '玩家名字已從「' + oldName + '」改為「' + playerName + '」！';
+  message.className = 'hint ok';
+  renderRankings();
+  if (started) saveGame(true);
+
+  // 若瀏覽器已有儲存紀錄，同步更新其中的玩家名字。
+  try {
+    const saved = localStorage.getItem(SAVE_KEY);
+    if (saved) {
+      const data = JSON.parse(saved);
+      data.playerName = playerName;
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    }
+  } catch (err) {
+    message.textContent += '（但更新本機已存紀錄失敗，請再按一次「儲存遊戲紀錄」。）';
+  }
+});
+document.getElementById('newPlayerName').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('changePlayerNameBtn').click();
+});
+
+let selectedSlimeId = null;
+let careTick = 0;
+
+function getSelectedSlime() {
+  return collection.find(item => item.id === selectedSlimeId && item.inPen);
+}
+
+let careStatusTimer = null;
+function updateCareMetrics() {
+  const farmSlimes = collection.filter(item => item.inPen);
+  const metrics = [
+    { valueId:'hungerMetric', checkId:'hungerCheck', key:'hunger' },
+    { valueId:'cleanMetric', checkId:'cleanCheck', key:'cleanliness' },
+    { valueId:'bodyMetric', checkId:'bodyCheck', key:'bodyCondition' }
+  ];
+  metrics.forEach(metric => {
+    const box = document.getElementById(metric.valueId).parentElement;
+    const valueEl = document.getElementById(metric.valueId);
+    const checkEl = document.getElementById(metric.checkId);
+    if (!farmSlimes.length) {
+      valueEl.textContent = '--%'; checkEl.textContent = '尚未有史萊姆';
+      box.classList.remove('good','low');
+      return;
+    }
+    const average = Math.round(farmSlimes.reduce((sum, item) => sum + Math.max(0, Math.min(100, Number(item[metric.key] ?? 100))), 0) / farmSlimes.length);
+    valueEl.textContent = average + '%';
+    const above = farmSlimes.every(item => Number(item[metric.key] ?? 100) > 90);
+    checkEl.textContent = above ? '✓ 全部高於 90%' : '未全部高於 90%';
+    box.classList.toggle('good', above);
+    box.classList.toggle('low', !above);
+  });
+}
+
+function updateCareDock(message) {
+  const status = document.getElementById('careStatus');
+  const farmSlimes = collection.filter(item => item.inPen);
+  ['feedSlimeBtn','cleanSlimeBtn','petSlimeBtn'].forEach(id => {
+    document.getElementById(id).disabled = farmSlimes.length === 0;
+  });
+  updateCareMetrics();
+  status.classList.remove('fade-out');
+  if (careStatusTimer) clearTimeout(careStatusTimer);
+  status.textContent = message || (farmSlimes.length
+    ? '圍欄裡有 ' + farmSlimes.length + ' 隻史萊姆；照顧按鍵會對全部生效。'
+    : '先把史萊姆放進圍欄，就能照顧全部史萊姆！');
+  if (message) {
+    status.classList.remove('flash');
+    void status.offsetWidth;
+    status.classList.add('flash');
+    careStatusTimer = setTimeout(() => {
+      status.classList.add('fade-out');
+      setTimeout(() => {
+        status.textContent = collection.some(item => item.inPen)
+          ? '照顧狀態會即時更新；三項都高於 90% 並維持 30 秒可領取金幣。'
+          : '先把史萊姆放進圍欄，就能照顧全部史萊姆！';
+        status.classList.remove('flash','fade-out');
+      }, 260);
+    }, 4200);
+  }
+}
+
+// 使用 Web Audio 合成短促提示音，不需要下載音效檔；首次點擊後即可播放。
+let careAudioContext = null;
+function playCareSound(kind) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    careAudioContext = careAudioContext || new AudioCtx();
+    if (careAudioContext.state === 'suspended') careAudioContext.resume();
+    const now = careAudioContext.currentTime;
+    const notes = kind === 'feed' ? [660, 880] : kind === 'clean' ? [740, 990] : kind === 'ui' ? [560] : [523, 659, 784];
+    notes.forEach((hz, i) => {
+      const osc = careAudioContext.createOscillator();
+      const gain = careAudioContext.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(hz, now + i * 0.075);
+      gain.gain.setValueAtTime(0.0001, now + i * 0.075);
+      gain.gain.exponentialRampToValueAtTime(0.11, now + i * 0.075 + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.075 + 0.13);
+      osc.connect(gain); gain.connect(careAudioContext.destination);
+      osc.start(now + i * 0.075); osc.stop(now + i * 0.075 + 0.14);
+    });
+  } catch (err) { /* 音效不可用時不影響照顧功能 */ }
+}
+
+function syncCareStats(item) {
+  const sprite = activeSlimes.find(s => s.id === item.id);
+  if (sprite) {
+    sprite.hunger = item.hunger;
+    sprite.cleanliness = item.cleanliness;
+    sprite.bodyCondition = item.bodyCondition;
+  }
+}
+
+function checkCareReward(item, now = Date.now()) {
+  const allAbove90 = (item.hunger ?? 100) > 90 && (item.cleanliness ?? 100) > 90 && (item.bodyCondition ?? 100) > 90;
+  if (!allAbove90) {
+    item.careRewardSince = null;
+    item.careRewardClaimed = false;
+    return false;
+  }
+  if (item.careRewardClaimed) return false;
+  if (!item.careRewardSince) item.careRewardSince = now;
+  if (now - item.careRewardSince < 30000) return false;
+  item.careRewardClaimed = true;
+  item.careRewardSince = null;
+  coins += 10;
+  return true;
+}
+
+function refreshCoins() {
+  const el = document.getElementById('shopCoins');
+  if (el) el.textContent = coins + ' 枚';
+}
+
+function careAllSlimes(action) {
+  const targets = collection.filter(item => item.inPen);
+  if (!targets.length) {
+    updateCareDock('請先把史萊姆放進圍欄！');
+    return;
+  }
+  if (action === 'feed') {
+    targets.forEach(item => { item.hunger = Math.min(100, (item.hunger ?? 100) + 35); syncCareStats(item); });
+    activeSlimes.forEach(sprite => { if (targets.some(item => item.id === sprite.id)) sprite.happy = 120; });
+    playCareSound('feed');
+    updateCareDock('🍎 啾啾！餵食成功，' + targets.length + ' 隻史萊姆的飽食度增加 35%（最高 100%）！');
+  } else if (action === 'clean') {
+    targets.forEach(item => { item.cleanliness = 100; item.bodyCondition = Math.min(100, (item.bodyCondition ?? 100) + 20); syncCareStats(item); });
+    activeSlimes.forEach(sprite => { if (targets.some(item => item.id === sprite.id)) sprite.happy = 120; });
+    playCareSound('clean');
+    updateCareDock('🫧 嘩啦！清洗完成，' + targets.length + ' 隻史萊姆清潔度恢復 100%，身體狀況增加 20%！');
+  } else if (action === 'pet') {
+    playCareSound('pet');
+    const now = Date.now();
+    let petted = 0, waiting = 0, gifts = 0;
+    targets.forEach(item => {
+      const remaining = 10000 - (now - (item.lastPetAt || 0));
+      if (remaining > 0) { waiting++; return; }
+      item.lastPetAt = now;
+      const sprite = activeSlimes.find(s => s.id === item.id);
+      if (sprite) sprite.happy = 120;
+      petted++;
+      if (Math.random() < 0.06) {
+        const rarity = Math.random() < 0.9 ? 'common' : 'rare';
+        addMail('摸摸小禮物：' + item.name, rarity, 1);
+        gifts++;
+      }
+    });
+    updateCareDock('💗 已摸摸 ' + petted + ' 隻史萊姆！' + (waiting ? ' 另有 ' + waiting + ' 隻仍在 10 秒冷卻中。' : '') + (gifts ? ' 🎁 獲得 ' + gifts + ' 個卡包，已寄到信箱！' : ''));
+  }
+  refreshCoins();
+  if (started) saveGame(true);
+}
+
+document.getElementById('feedSlimeBtn').addEventListener('click', () => careAllSlimes('feed'));
+document.getElementById('cleanSlimeBtn').addEventListener('click', () => careAllSlimes('clean'));
+document.getElementById('petSlimeBtn').addEventListener('click', () => careAllSlimes('pet'));
+
+cv.addEventListener('click', e => {
+  const r = cv.getBoundingClientRect();
+  const mx = (e.clientX - r.left) * (W / r.width), my = (e.clientY - r.top) * (H / r.height);
+  let clickedSlime = false;
+  for (let i = activeSlimes.length - 1; i >= 0; i--) {
+    const s = activeSlimes[i];
+    if (Math.hypot(mx - s.x, my - (s.y - 20)) < 50) {
+      s.happy = 90;
+      selectedSlimeId = s.id;
+      updateCareDock();
+      clickedSlime = true;
+      break;
+    }
+  }
+  if (!clickedSlime && mx > pen.x + 20 && mx < pen.x + pen.w - 20 && my > pen.y + 20 && my < pen.y + pen.h - 20) {
+    activeSlimes.forEach(s => {
+      s.tx = Math.max(pen.x + 45, Math.min(pen.x + pen.w - 45, mx + (Math.random() - 0.5) * 90));
+      s.ty = Math.max(pen.y + 60, Math.min(pen.y + pen.h - 20, my + (Math.random() - 0.5) * 70));
+      s.wait = 160 + Math.random() * 100;
+    });
+  }
+});
+
+function update() {
+  careTick++;
+  if (careTick % 900 === 0) {
+    collection.filter(item => item.inPen).forEach(item => {
+      item.hunger = Math.max(0, (item.hunger ?? 100) - 2);
+      item.cleanliness = Math.max(0, (item.cleanliness ?? 100) - 2);
+      if (item.cleanliness <= 0) item.bodyCondition = Math.max(0, (item.bodyCondition ?? 100) - 1);
+      syncCareStats(item);
+    });
+    updateCareDock();
+  }
+  let newlyRewarded = 0;
+  const rewardNow = Date.now();
+  collection.forEach(item => {
+    if (item.inPen) {
+      if (checkCareReward(item, rewardNow)) newlyRewarded++;
+    } else {
+      item.careRewardSince = null;
+      item.careRewardClaimed = false;
+    }
+  });
+  if (newlyRewarded) {
+    refreshCoins();
+    updateCareDock('🎉 有 ' + newlyRewarded + ' 隻史萊姆連續維持三項狀態高於 90% 達 30 秒！獲得 ' + newlyRewarded * 10 + ' 枚金幣！');
+  }
+  if (careTick % 30 === 0) updateCareMetrics();
+  activeSlimes.forEach(s => {
+    s.t++;
+    if (s.happy > 0) s.happy--;
+    s.wait--;
+    if (s.wait <= 0) {
+      s.tx = pen.x + 60 + Math.random() * Math.max(40, pen.w - 120);
+      s.ty = pen.y + 70 + Math.random() * Math.max(40, pen.h - 110);
+      s.wait = 120 + Math.random() * 180;
+    }
+    const dx = s.tx - s.x, dy = s.ty - s.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 4) {
+      const sp = Math.min(1.4, d * 0.03);
+      s.x += dx / d * sp; s.y += dy / d * sp;
+      if (Math.abs(dx) > 2) s.face = dx > 0 ? 1 : -1;
+    }
+    s.x = Math.max(pen.x + 45, Math.min(pen.x + pen.w - 45, s.x));
+    s.y = Math.max(pen.y + 60, Math.min(pen.y + pen.h - 20, s.y));
+    s.squash = Math.sin(s.t * 0.08) * 0.06 + (d > 4 ? Math.sin(s.t * 0.3) * 0.08 : 0);
+  });
+}
+
+function roundRect(x,y,w,h,r) { ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+function drawGround() {
+  ctx.fillStyle = '#7ec850'; ctx.fillRect(0,0,W,H);
+  for (let i = 0; i * 70 < H; i++) { ctx.fillStyle = i%2 ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.03)'; ctx.fillRect(0, i*70, W, 70); }
+  ctx.strokeStyle = '#4f9a32'; ctx.lineWidth = 2;
+  grass.forEach(g => { ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(g.x-3, g.y-g.s); ctx.moveTo(g.x, g.y); ctx.lineTo(g.x+3, g.y-g.s); ctx.stroke(); });
+  flowers.forEach(f => {
+    ctx.fillStyle = f.c;
+    for (let a = 0; a < 5; a++) { ctx.beginPath(); ctx.arc(f.x+Math.cos(a*1.256)*4, f.y+Math.sin(a*1.256)*4, 3, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#ffcc33'; ctx.beginPath(); ctx.arc(f.x, f.y, 2.5, 0, 7); ctx.fill();
+  });
+  ctx.fillStyle = '#b98a58';
+  roundRect(pen.x, pen.y, pen.w, pen.h, 16); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.07)';
+  for (let i = 0; i < 60; i++) { ctx.beginPath(); ctx.arc(pen.x+((i*97)%pen.w), pen.y+((i*53)%pen.h), 5+(i%4), 0, 7); ctx.fill(); }
+}
+
+function post(x, y) {
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x+3, y+4, 12, 5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#8b5a2b'; roundRect(x-8, y-46, 16, 54, 4); ctx.fill();
+  ctx.fillStyle = '#a8713a'; roundRect(x-8, y-46, 6, 54, 3); ctx.fill();
+  ctx.fillStyle = '#6b4220'; ctx.beginPath(); ctx.moveTo(x-8,y-46); ctx.lineTo(x,y-56); ctx.lineTo(x+8,y-46); ctx.closePath(); ctx.fill();
+}
+function rail(x1, y1, x2, y2) {
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#6b4220'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x1,y1+2); ctx.lineTo(x2,y2+2); ctx.stroke();
+  ctx.strokeStyle = '#b07a40'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  ctx.strokeStyle = '#c99256'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x1,y1-2); ctx.lineTo(x2,y2-2); ctx.stroke();
+}
+function postsAlong(x0, x1, y) {
+  const n = Math.max(2, Math.round((x1-x0)/60));
+  for (let i = 0; i <= n; i++) post(x0 + (x1-x0)*i/n, y);
+}
+function drawFenceBack() {
+  const x0 = pen.x, x1 = pen.x+pen.w, y0 = pen.y;
+  rail(x0, y0-14, x1, y0-14); rail(x0, y0-32, x1, y0-32);
+  postsAlong(x0, x1, y0);
+  rail(x0, y0-14, x0, pen.y+pen.h-14); rail(x1, y0-14, x1, pen.y+pen.h-14);
+}
+function drawFenceFront() {
+  const x0 = pen.x, x1 = pen.x+pen.w, y1 = pen.y+pen.h;
+  postsAlong(x0, x1, y1);
+  rail(x0, y1-14, x1, y1-14); rail(x0, y1-32, x1, y1-32);
+  const m = Math.max(2, Math.round(pen.h/68));
+  for (let i = 1; i < m; i++) { const y = pen.y + pen.h*i/m; post(x0, y); post(x1, y); }
+}
+function drawFarmSign() {
+  const signW = Math.min(250, W - 32), signH = 42, x = (W - signW) / 2, y = 14;
+  ctx.fillStyle = 'rgba(0,0,0,.18)'; roundRect(x+3, y+4, signW, signH, 10); ctx.fill();
+  ctx.fillStyle = '#d9a766'; roundRect(x, y, signW, signH, 10); ctx.fill();
+  ctx.strokeStyle = '#6b4220'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#5a3a1a'; ctx.font = 'bold 21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('史萊姆農場', W/2, y + signH/2);
+  ctx.textBaseline = 'alphabetic';
+}
+
+function drawOneSlime(s) {
+  const hop = Math.abs(Math.sin(s.t*0.15)) * (s.happy > 0 ? 26 : 0);
+  const sx = 1 + s.squash, sy = 1 - s.squash;
+  const x = s.x, y = s.y - hop;
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(s.x, s.y+4, 34 - hop*0.4, 9, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(x, y); ctx.scale(sx * 0.9, sy * 0.9);
+  const tier = RARITY[s.rarity] ? RARITY[s.rarity].rank : 1;
+  const accent = tier >= 6 ? '#f8e7ff' : tier === 5 ? '#f6c8ff' : tier === 4 ? '#ffe08a' : tier === 3 ? '#c9a4ff' : tier === 2 ? '#9deaff' : '#d9f5c8';
+
+  // 各稀有度使用不同輪廓與身體配件
+  ctx.save();
+  ctx.lineWidth = 3; ctx.strokeStyle = accent; ctx.fillStyle = accent;
+  if (tier >= 5) {
+    [-1,1].forEach(side => {
+      ctx.beginPath(); ctx.moveTo(side*29,-25);
+      ctx.quadraticCurveTo(side*63,-62,side*70,-48);
+      ctx.quadraticCurveTo(side*72,-23,side*42,-7);
+      ctx.quadraticCurveTo(side*63,-14,side*56,2);
+      ctx.quadraticCurveTo(side*38,4,side*29,-8);
+      ctx.closePath(); ctx.globalAlpha=.72; ctx.fill(); ctx.globalAlpha=1; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(side*40,-19); ctx.lineTo(side*60,-43); ctx.stroke();
+    });
+  } else if (tier === 4) {
+    [-1,1].forEach(side => {
+      ctx.beginPath(); ctx.moveTo(side*22,-48); ctx.quadraticCurveTo(side*34,-75,side*42,-68);
+      ctx.quadraticCurveTo(side*39,-51,side*31,-42); ctx.closePath(); ctx.fill(); ctx.stroke();
+    });
+  } else if (tier === 3) {
+    [-1,1].forEach(side => {
+      ctx.beginPath(); ctx.moveTo(side*30,-38); ctx.quadraticCurveTo(side*57,-55,side*55,-25);
+      ctx.quadraticCurveTo(side*44,-13,side*32,-17); ctx.closePath(); ctx.fill(); ctx.stroke();
+    });
+  } else if (tier === 2) {
+    [-1,1].forEach(side => {
+      ctx.beginPath(); ctx.ellipse(side*43,-22,10,16,side*.55,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    });
+  }
+  ctx.restore();
+
+  const g = ctx.createRadialGradient(-15,-43,5, 0,-22,58);
+  g.addColorStop(0,'#ffffff'); g.addColorStop(.25, s.color); g.addColorStop(.72, s.color);
+  g.addColorStop(1, tier >= 4 ? accent : s.color);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  if (tier === 1) {
+    ctx.moveTo(-42,0); ctx.bezierCurveTo(-48,-30,-30,-62,0,-62);
+    ctx.bezierCurveTo(30,-62,48,-30,42,0); ctx.bezierCurveTo(20,8,-20,8,-42,0);
+  } else if (tier === 2) {
+    ctx.moveTo(-43,0); ctx.quadraticCurveTo(-54,-28,-30,-55);
+    ctx.quadraticCurveTo(-8,-75,12,-60); ctx.quadraticCurveTo(52,-47,43,0);
+    ctx.quadraticCurveTo(0,15,-43,0);
+  } else if (tier === 3) {
+    ctx.moveTo(-43,0); ctx.quadraticCurveTo(-53,-25,-35,-48);
+    ctx.lineTo(-18,-65); ctx.quadraticCurveTo(0,-73,18,-65);
+    ctx.lineTo(35,-48); ctx.quadraticCurveTo(53,-25,43,0); ctx.quadraticCurveTo(0,13,-43,0);
+  } else if (tier === 4) {
+    ctx.moveTo(-45,0); ctx.quadraticCurveTo(-56,-28,-34,-51);
+    ctx.quadraticCurveTo(-20,-65,-12,-60); ctx.quadraticCurveTo(0,-76,12,-60);
+    ctx.quadraticCurveTo(30,-67,43,-42); ctx.quadraticCurveTo(56,-20,45,0);
+    ctx.quadraticCurveTo(0,15,-45,0);
+  } else {
+    ctx.moveTo(-46,0); ctx.quadraticCurveTo(-58,-30,-37,-52);
+    ctx.quadraticCurveTo(-23,-68,-10,-59); ctx.quadraticCurveTo(0,-82,10,-59);
+    ctx.quadraticCurveTo(27,-72,40,-48); ctx.quadraticCurveTo(58,-22,46,0);
+    ctx.quadraticCurveTo(25,16,0,9); ctx.quadraticCurveTo(-25,16,-46,0);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = tier >= 4 ? accent : 'rgba(0,0,0,.32)';
+  ctx.lineWidth = tier >= 4 ? 3.5 : 2.5; ctx.stroke();
+
+  // 依稀有度增加專屬特效，等級越高越華麗
+  if (tier >= 2) {
+    ctx.save();
+    ctx.globalAlpha = tier >= 5 ? .72 : .48;
+    ctx.strokeStyle = tier >= 4 ? '#fff2a8' : '#ffffff';
+    ctx.fillStyle = tier >= 4 ? '#fff2a8' : '#ffffff';
+    ctx.lineWidth = 2;
+    if (tier === 2) {
+      // 稀有：清透氣泡
+      [[-48,-38],[47,-48],[42,-8]].forEach(([bx,by]) => {
+        ctx.beginPath(); ctx.arc(bx,by,4,0,Math.PI*2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(bx-1.2,by-1.2,1.2,0,Math.PI*2); ctx.fill();
+      });
+    } else if (tier === 3) {
+      // 罕見：紫色星塵
+      [[-49,-47],[49,-42],[-42,-5],[43,-8]].forEach(([sx0,sy0]) => {
+        ctx.beginPath(); ctx.moveTo(sx0,sy0-5); ctx.lineTo(sx0+1.5,sy0-1.5);
+        ctx.lineTo(sx0+5,sy0); ctx.lineTo(sx0+1.5,sy0+1.5);
+        ctx.lineTo(sx0,sy0+5); ctx.lineTo(sx0-1.5,sy0+1.5);
+        ctx.lineTo(sx0-5,sy0); ctx.lineTo(sx0-1.5,sy0-1.5); ctx.closePath(); ctx.fill();
+      });
+    } else if (tier === 4) {
+      // 傳奇：頭頂小皇冠
+      ctx.beginPath(); ctx.moveTo(-18,-58); ctx.lineTo(-15,-75); ctx.lineTo(-5,-66);
+      ctx.lineTo(0,-82); ctx.lineTo(7,-66); ctx.lineTo(17,-75); ctx.lineTo(19,-57); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#c58a16'; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0,-73,2.5,0,Math.PI*2); ctx.fill();
+      [[-52,-34],[52,-34]].forEach(([sx0,sy0]) => { ctx.beginPath(); ctx.arc(sx0,sy0,3,0,Math.PI*2); ctx.fill(); });
+    } else {
+      // 神話／管理員：光環、星芒與雙側能量光點
+      ctx.strokeStyle = tier >= 6 ? '#ffffff' : '#f7d8ff';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0,-43,58,39,-.12,Math.PI*1.08,Math.PI*1.92); ctx.stroke();
+      [[-56,-58],[56,-57],[-50,-5],[51,-5],[0,-91]].forEach(([sx0,sy0],i) => {
+        const r = i === 4 ? 7 : 5;
+        ctx.beginPath(); ctx.moveTo(sx0-r,sy0); ctx.lineTo(sx0,sy0-r*1.8);
+        ctx.lineTo(sx0+r,sy0); ctx.lineTo(sx0,sy0+r*1.8); ctx.closePath(); ctx.fill();
+      });
+      if (tier >= 6) {
+        ctx.strokeStyle = '#f5d0fe'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0,-28,67,Math.PI*1.12,Math.PI*1.88); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.ellipse(-18,-44,9,5,-0.6,0,7); ctx.fill();
+  ctx.beginPath(); ctx.arc(-6,-52,2.5,0,7); ctx.fill();
+  const ex = s.face*3;
+  ctx.fillStyle = '#1b3a24';
+  if (s.happy > 0) {
+    ctx.strokeStyle = '#1b3a24'; ctx.lineWidth = 3;
+    [-14,14].forEach(o => { ctx.beginPath(); ctx.arc(o+ex,-28,5,Math.PI,0); ctx.stroke(); });
+  } else {
+    [-14,14].forEach(o => { ctx.beginPath(); ctx.ellipse(o+ex,-28,4.5,6,0,0,7); ctx.fill(); });
+    ctx.fillStyle = '#fff'; [-14,14].forEach(o => { ctx.beginPath(); ctx.arc(o+ex+1.5,-30,1.8,0,7); ctx.fill(); });
+  }
+  ctx.fillStyle = 'rgba(255,120,140,.55)';
+  [-26,26].forEach(o => { ctx.beginPath(); ctx.ellipse(o+ex,-18,6,3.5,0,0,7); ctx.fill(); });
+  if (tier >= 3) {
+    ctx.fillStyle = tier >= 4 ? '#fff0a8' : '#f4ddff';
+    ctx.beginPath(); ctx.moveTo(0,-53); ctx.lineTo(6,-46); ctx.lineTo(0,-39); ctx.lineTo(-6,-46); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = tier >= 4 ? '#bd8a24' : '#8b65bd'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  if (tier >= 5) {
+    ctx.fillStyle = '#fff'; ctx.globalAlpha=.85;
+    ctx.beginPath(); ctx.arc(-30,-48,3,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(30,-48,3,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  ctx.strokeStyle = '#1b3a24'; ctx.lineWidth = 2.5; ctx.beginPath();
+  ctx.arc(ex,-20,s.happy>0?8:5,0.15*Math.PI,0.85*Math.PI); ctx.stroke();
+  ctx.restore();
+
+  ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+  const tw = ctx.measureText(s.name).width + 20;
+  ctx.fillStyle = 'rgba(255,255,255,.92)'; roundRect(x-tw/2, y-88, tw, 23, 11); ctx.fill();
+  ctx.strokeStyle = RARITY[s.rarity] ? RARITY[s.rarity].color : '#2fa850'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#1f5a30'; ctx.fillText(s.name, x, y-72);
+  if (s.happy > 0) { ctx.fillStyle = '#ff6b8a'; ctx.font = '20px sans-serif'; ctx.fillText('♥', x+30, y-64-(90-s.happy)*0.3); }
+}
+
+function drawAllSlimes() {
+  const sorted = [...activeSlimes].sort((a, b) => a.y - b.y);
+  sorted.forEach(drawOneSlime);
+}
+
+function drawPlayerTag() {
+  ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'left';
+  const label = playerName + '（圍欄：' + activeSlimes.length + '/' + MAX_PEN_SLIMES + '）';
+  const tw = ctx.measureText(label).width + 24;
+  ctx.fillStyle = 'rgba(255,255,255,.88)'; roundRect(14, 14, tw, 30, 15); ctx.fill();
+  ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#5a3a1a'; ctx.fillText(label, 26, 35);
+}
+
+function loop() {
+  if (started) update();
+  drawGround();
+  drawFarmSign();
+  drawFenceBack();
+  if (started) drawAllSlimes();
+  drawFenceFront();
+  if (started) drawPlayerTag();
+  requestAnimationFrame(loop);
+}
+loop();
+
+/* ===== 圖示選單：切換專區 ===== */
+document.querySelectorAll('.menuBtn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.menuBtn').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  const tab = b.dataset.tab;
+  document.getElementById('tab-redeem').classList.toggle('hidden', tab !== 'redeem');
+  document.getElementById('tab-mail').classList.toggle('hidden', tab !== 'mail');
+  document.getElementById('tab-rank').classList.toggle('hidden', tab !== 'rank');
+  document.getElementById('tab-profile').classList.toggle('hidden', tab !== 'profile');
+  document.getElementById('tab-shop').classList.toggle('hidden', tab !== 'shop');
+  document.getElementById('tab-announcement').classList.toggle('hidden', tab !== 'announcement');
+  if (tab === 'announcement') renderAnnouncement();
+  if (tab === 'rank') renderRankings();
+  if (tab === 'shop') refreshCoins();
+});
+
+/* ===== 兌換代碼 ===== */
+const hintBox = document.getElementById('hintCodes');
+HINT_CODES.forEach(c => {
+  const d = document.createElement('div');
+  d.className = 'code'; d.textContent = c;
+  d.onclick = () => { document.getElementById('codeInput').value = c; };
+  hintBox.appendChild(d);
+});
+
+function say(id, text, ok) {
+  const m = document.getElementById(id);
+  m.textContent = text; m.className = ok ? 'ok' : 'bad';
+}
+
+document.getElementById('redeemBtn').onclick = async () => {
+  const input = document.getElementById('codeInput');
+  const code = input.value.trim().toUpperCase();
+  if (!code) { say('msg', '請先輸入代碼', false); return; }
+  const item = CODES[code];
+  if (!item) { say('msg', '找不到這個代碼', false); return; }
+  if (usedCodes.has(code)) { say('msg', '這個代碼已經兌換過了', false); return; }
+  usedCodes.add(code);
+  addMail('兌換碼獎勵（' + code + '）', item.rarity, item.count);
+  say('msg', '兌換成功！獎勵已寄送到「📬 信箱」，請前往信箱領取。', true);
+  input.value = '';
+  if (started) await saveGame(true);
+};
+
+/* ===== 信箱系統 ===== */
+function addMail(title, rarity, count) {
+  mailbox.unshift({
+    id: nextMailId++,
+    title: title,
+    rarity: rarity,
+    count: count,
+    claimed: false
+  });
+  renderMailbox();
+}
+
+function claimMail(id) {
+  const m = mailbox.find(x => x.id === id);
+  if (!m || m.claimed) return;
+  m.claimed = true;
+  packs[m.rarity] += m.count;
+  say('mailMsg', '已領取：' + RARITY[m.rarity].name + '卡包 x' + m.count + '！', true);
+  renderMailbox();
+  renderPacks();
+  if (started) saveGame(true);
+}
+
+document.getElementById('claimAllBtn').onclick = () => {
+  const unclaimed = mailbox.filter(m => !m.claimed);
+  if (!unclaimed.length) { say('mailMsg', '目前沒有可領取的信件。', false); return; }
+  unclaimed.forEach(m => {
+    m.claimed = true;
+    packs[m.rarity] += m.count;
+  });
+  say('mailMsg', '已一鍵領取全部 ' + unclaimed.length + ' 封信件的卡包！', true);
+  renderMailbox();
+  renderPacks();
+  if (started) saveGame(true);
+};
+
+function renderMailbox() {
+  const list = document.getElementById('mailList');
+  const badge = document.getElementById('mailBadge');
+  const unclaimedCount = mailbox.filter(m => !m.claimed).length;
+
+  if (unclaimedCount > 0) {
+    badge.textContent = unclaimedCount;
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
+
+  list.innerHTML = '';
+  if (!mailbox.length) {
+    list.innerHTML = '<div class="hint">信箱目前是空的。</div>';
+    return;
+  }
+
+  mailbox.forEach(m => {
+    const row = document.createElement('div');
+    row.className = 'mail-item' + (m.claimed ? ' claimed' : '');
+    const info = document.createElement('div');
+    info.innerHTML = '<div class="mail-title">' + m.title + '</div>' +
+                     '<div class="mail-reward">內容物：<b>' + RARITY[m.rarity].name + '卡包 x' + m.count + '</b></div>';
+    const btn = document.createElement('button');
+    if (m.claimed) {
+      btn.className = 'btn sm gray';
+      btn.textContent = '已領取';
+      btn.disabled = true;
+    } else {
+      btn.className = 'btn sm';
+      btn.textContent = '領取';
+      btn.onclick = () => claimMail(m.id);
+    }
+    row.appendChild(info);
+    row.appendChild(btn);
+    list.appendChild(row);
+  });
+}
+
+/* ===== 卡包與抽取 ===== */
+function renderPacks() {
+  const box = document.getElementById('packList');
+  box.innerHTML = '';
+  let any = false;
+  Object.keys(RARITY).forEach(k => {
+    if (packs[k] <= 0) return;
+    any = true;
+    const d = document.createElement('div');
+    d.className = 'pack ' + RARITY[k].cls;
+    d.innerHTML = '<span class="pi">🎴</span>' + RARITY[k].name + '卡包<b>x' + packs[k] + '</b>';
+    const b = document.createElement('button');
+    b.textContent = '開啟';
+    b.onclick = () => openPack(k);
+    d.appendChild(b);
+    box.appendChild(d);
+  });
+  if (!any) box.innerHTML = '<div class="hint">目前沒有已領取的卡包，請先領取信件或去兌換代碼。</div>';
+}
+
+function rollRarity(packKind) {
+  const odds = ODDS[packKind];
+  let r = Math.random() * 100, acc = 0;
+  for (const k of Object.keys(odds)) { acc += odds[k]; if (r < acc) return k; }
+  return 'common';
+}
+
+function drawSlimeFromPack(kind) {
+  const rar = rollRarity(kind);
+  const list = SLIMES[rar];
+  const pick = list[Math.floor(Math.random() * list.length)];
+  const newSlime = {
+    id: nextSlimeId++,
+    name: pick[0],
+    color: pick[1],
+    rarity: rar,
+    inPen: false,
+    hunger: 100, cleanliness: 100, bodyCondition: 100, careRewardClaimed: false
+  };
+  collection.push(newSlime);
+  return newSlime;
+}
+
+function openPack(kind) {
+  if (packs[kind] <= 0) return;
+  packs[kind]--;
+  const newSlime = drawSlimeFromPack(kind);
+  say('packMsg', '🎉 開出 ' + RARITY[newSlime.rarity].name + '史萊姆：【' + newSlime.name + '】！（已存入個人資料收藏）', true);
+  renderPacks();
+  renderCollection();
+  renderRankings();
+  if (started) saveGame(true);
+}
+
+document.getElementById('openAllPacksBtn').onclick = () => {
+  const totalPacks = Object.values(packs).reduce((sum, n) => sum + n, 0);
+  if (totalPacks <= 0) {
+    say('packMsg', '目前沒有可以開啟的卡包喔！', false);
+    return;
+  }
+  const results = [];
+  Object.keys(RARITY).forEach(k => {
+    while (packs[k] > 0) {
+      packs[k]--;
+      const s = drawSlimeFromPack(k);
+      results.push('【' + RARITY[s.rarity].name + '】' + s.name);
+    }
+  });
+  say('packMsg', '✨ 一鍵開啟 ' + totalPacks + ' 包卡包，獲得：' + results.join('、') + '！（已全部存入個人資料收藏）', true);
+  renderPacks();
+  renderCollection();
+  renderRankings();
+  if (started) saveGame(true);
+};
+
+/* ===== 商店：50 金幣卡包 ===== */
+const SHOP_PACK_ODDS = { rare: 60, uncommon: 30, legend: 10 };
+function drawShopPack() {
+  let roll = Math.random() * 100;
+  if (roll < SHOP_PACK_ODDS.rare) return 'rare';
+  if (roll < SHOP_PACK_ODDS.rare + SHOP_PACK_ODDS.uncommon) return 'uncommon';
+  return 'legend';
+}
+document.getElementById('buyShopPackBtn').addEventListener('click', async () => {
+  if (coins < 50) {
+    say('shopMsg', '金幣不足！需要 50 枚金幣，目前只有 ' + coins + ' 枚。', false);
+    return;
+  }
+  coins -= 50;
+  const rarity = drawShopPack();
+  const list = SLIMES[rarity];
+  const pick = list[Math.floor(Math.random() * list.length)];
+  const newSlime = { id: nextSlimeId++, name: pick[0], color: pick[1], rarity, inPen: false, hunger:100, cleanliness:100, bodyCondition:100, careRewardClaimed:false, careRewardSince:null };
+  collection.push(newSlime);
+  say('shopMsg', '🎉 開啟商店卡包，抽到 ' + RARITY[rarity].name + '史萊姆「' + newSlime.name + '」！已加入收藏。', true);
+  refreshCoins();
+  renderCollection();
+  renderRankings();
+  if (started) saveGame(true);
+});
+
+/* ===== 排行榜系統（數量最多 & 品質最好） ===== */
+function getMyRankStats() {
+  let bestRarity = 'common';
+  let bestSlimeName = '尚未擁有';
+  let bestScore = 0;
+
+  collection.forEach(s => {
+    const rInfo = RARITY[s.rarity];
+    if (rInfo && rInfo.rank > bestScore) {
+      bestScore = rInfo.rank;
+      bestRarity = s.rarity;
+      bestSlimeName = s.name;
+    }
+  });
+
+  return {
+    name: playerName || '我（尚未命名）',
+    count: collection.length,
+    bestRarity: bestRarity,
+    bestSlimeName: bestSlimeName,
+    isMe: true
+  };
+}
+
+function formatRankNum(index) {
+  if (index === 0) return '<span class="rank-num top1">🥇</span>';
+  if (index === 1) return '<span class="rank-num top2">🥈</span>';
+  if (index === 2) return '<span class="rank-num top3">🥉</span>';
+  return '<span class="rank-num">#' + (index + 1) + '</span>';
+}
+
+function renderRankings() {
+  const me = getMyRankStats();
+  const cloudPlayers = Object.entries(publicPlayersCache).filter(([id,d]) => id !== PLAYER_ID && d && d.playerName).map(([id,d]) => {
+    const owned = Array.isArray(d.collection) ? d.collection : [];
+    let best = 'common', bestName = '尚未擁有', score = 0;
+    owned.forEach(sl => { const rank = RARITY[sl.rarity] ? RARITY[sl.rarity].rank : 0; if (rank > score) { score = rank; best = sl.rarity; bestName = sl.name || '史萊姆'; } });
+    return { name: String(d.playerName), count: owned.length, bestRarity: best, bestSlimeName: bestName, isMe: false };
+  });
+  const allPlayers = [...cloudPlayers, me];
+
+  // 1. 史萊姆數量最多榜（隻數由多到少，同隻數時自己優先）
+  const countSorted = [...allPlayers].sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    return (b.isMe ? 1 : 0) - (a.isMe ? 1 : 0);
+  });
+
+  const countBox = document.getElementById('rankCountList');
+  countBox.innerHTML = '';
+  countSorted.forEach((p, idx) => {
+    const row = document.createElement('div');
+    row.className = 'rank-row' + (p.isMe ? ' me' : '');
+    row.innerHTML =
+      '<div class="rank-left">' +
+        formatRankNum(idx) +
+        '<div>' +
+          '<div class="rank-player">' + p.name + (p.isMe ? '<span class="rank-me-tag">你</span>' : '') + '</div>' +
+          '<div class="rank-sub">代表史萊姆：' + p.bestSlimeName + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="rank-val">' + p.count + ' 隻</div>';
+    countBox.appendChild(row);
+  });
+
+  // 2. 史萊姆品質最好榜（稀有度等級由高到低，同品質時比總隻數，再同則自己優先）
+  const qualitySorted = [...allPlayers].sort((a, b) => {
+    const ra = RARITY[a.bestRarity] ? RARITY[a.bestRarity].rank : 0;
+    const rb = RARITY[b.bestRarity] ? RARITY[b.bestRarity].rank : 0;
+    if (rb !== ra) return rb - ra;
+    if (b.count !== a.count) return b.count - a.count;
+    return (b.isMe ? 1 : 0) - (a.isMe ? 1 : 0);
+  });
+
+  const qualityBox = document.getElementById('rankQualityList');
+  qualityBox.innerHTML = '';
+  qualitySorted.forEach((p, idx) => {
+    const rInfo = RARITY[p.bestRarity] || RARITY.common;
+    const row = document.createElement('div');
+    row.className = 'rank-row' + (p.isMe ? ' me' : '');
+    row.innerHTML =
+      '<div class="rank-left">' +
+        formatRankNum(idx) +
+        '<div>' +
+          '<div class="rank-player">' + p.name + (p.isMe ? '<span class="rank-me-tag">你</span>' : '') + '</div>' +
+          '<div class="rank-sub">最高品質：' + p.bestSlimeName + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="rank-val"><span class="rarity-pill" style="background:' + rInfo.color + '">' + rInfo.name + '</span></div>';
+    qualityBox.appendChild(row);
+  });
+}
+
+/* ===== 個人資料與圍欄管理（上限 10 隻） ===== */
+function updateProfileUI() {
+  document.getElementById('pfCount').textContent = activeSlimes.length + ' / ' + MAX_PEN_SLIMES + ' 隻';
+  document.getElementById('pfSlime').textContent = activeSlimes.length
+    ? activeSlimes.map(s => s.name).join('、')
+    : '無（點擊下方卡片放進圍欄）';
+}
+
+function toggleSlimeInPen(slimeItem) {
+  if (slimeItem.inPen) {
+    slimeItem.inPen = false;
+    if (selectedSlimeId === slimeItem.id) { selectedSlimeId = null; updateCareDock(); }
+    removePenSlime(slimeItem.id);
+    say('pfMsg', '已將「' + slimeItem.name + '」收回休息。', true);
+  } else {
+    if (activeSlimes.length >= MAX_PEN_SLIMES) {
+      say('pfMsg', '圍欄已經滿了（一次最多 ' + MAX_PEN_SLIMES + ' 隻）！請先點擊已上場的史萊姆收回。', false);
+      return;
+    }
+    slimeItem.inPen = true;
+    spawnPenSlime(slimeItem);
+    say('pfMsg', '已將「' + slimeItem.name + '」放進圍欄！', true);
+  }
+  updateProfileUI();
+  renderCollection();
+  if (started) saveGame(true);
+}
+
+function renderCollection() {
+  const box = document.getElementById('collection');
+  box.innerHTML = '';
+  if (!collection.length) { box.innerHTML = '<div class="hint">還沒有收藏，去信箱領取並開啟卡包試試看！</div>'; return; }
+  collection.forEach(c => {
+    const d = document.createElement('div');
+    d.className = 'sl' + (c.inPen ? ' in-pen' : '');
+    d.dataset.rarity = c.rarity || 'common';
+    d.style.borderColor = RARITY[c.rarity].color;
+    const tier = (RARITY[c.rarity] || RARITY.common).rank;
+    const outline = (RARITY[c.rarity] || RARITY.common).color;
+    const decorations = (tier >= 5 ? '<div class="sl-horns">♢　♢</div>' : '') +
+      (tier === 4 ? '<div class="sl-crown">♛</div>' : '') +
+      (tier >= 3 ? '<div class="sl-sparkles"></div>' : '');
+    d.innerHTML =
+      (c.inPen ? '<span class="badge">圍欄中</span>' : '') +
+      '<div class="sl-preview" style="--slime-color:' + (c.color || '#5fe07a') + ';--slime-outline:' + outline + '">' +
+        decorations + '<div class="sl-body"><span class="sl-cheek"></span></div>' +
+      '</div>' +
+      '<div class="sl-name">' + c.name + '</div>' +
+      '<small>' + (RARITY[c.rarity] || RARITY.common).name + '</small>' +
+      '<div class="act-tip">' + (c.inPen ? '點擊收回' : '點擊放進圍欄') + '</div>';
+    d.onclick = () => toggleSlimeInPen(c);
+    box.appendChild(d);
+  });
+}
+
+renderMailbox();
+renderPacks();
+renderCollection();
+renderRankings();
+refreshCoins();
+
+/* ===== Firebase 管理員公告（全體玩家共用） ===== */
+const ANNOUNCEMENT_KEY = 'slimeFarmAdminAnnouncement_v1';
+function getAnnouncement() { return remoteAnnouncement || (() => { try { return JSON.parse(localStorage.getItem(ANNOUNCEMENT_KEY) || 'null'); } catch (_) { return null; } })(); }
+function renderAnnouncement() {
+  const data = getAnnouncement();
+  const content = document.getElementById('announcementContent');
+  const date = document.getElementById('announcementDate');
+  if (data && data.text) { content.textContent = data.text; content.classList.remove('announcement-empty'); date.textContent = data.updatedAt ? '發布時間：' + new Date(data.updatedAt).toLocaleString() : '最新公告'; }
+  else { content.textContent = '目前沒有管理員公告。'; content.classList.add('announcement-empty'); date.textContent = '最新公告'; }
+}
+async function loadAnnouncement() {
+  try { remoteAnnouncement = await dbRequest('announcement'); if (remoteAnnouncement) localStorage.setItem(ANNOUNCEMENT_KEY, JSON.stringify(remoteAnnouncement)); else localStorage.removeItem(ANNOUNCEMENT_KEY); updateDbStatus(true); }
+  catch (e) { updateDbStatus(false, e.message); }
+  renderAnnouncement();
+}
+document.getElementById('publishAnnouncementBtn').onclick = async () => {
+  if (!isAdmin) return;
+  const input = document.getElementById('adminAnnouncementInput');
+  const text = input.value.trim(); const msg = document.getElementById('adminAnnouncementMsg');
+  if (!text) { msg.textContent = '請先輸入公告內容。'; return; }
+  const data = { text, updatedAt: Date.now(), updatedBy: playerName || '管理員' };
+  try { await dbRequest('announcement', 'PUT', data); remoteAnnouncement = data; localStorage.setItem(ANNOUNCEMENT_KEY, JSON.stringify(data)); msg.textContent = '公告已發布並同步到 Firebase，所有玩家重新整理後即可看到。'; renderAnnouncement(); }
+  catch (e) { msg.textContent = '公告發布失敗：' + e.message; updateDbStatus(false, e.message); }
+};
+document.getElementById('clearAnnouncementBtn').onclick = async () => {
+  if (!isAdmin) return;
+  try { await dbRequest('announcement', 'DELETE'); remoteAnnouncement = null; localStorage.removeItem(ANNOUNCEMENT_KEY); document.getElementById('adminAnnouncementInput').value = ''; document.getElementById('adminAnnouncementMsg').textContent = '公告已從 Firebase 撤下。'; renderAnnouncement(); }
+  catch (e) { document.getElementById('adminAnnouncementMsg').textContent = '撤下公告失敗：' + e.message; }
+};
+loadAnnouncement();
+loadPublicPlayers();
+setInterval(loadPublicPlayers, 15000);
+setInterval(loadAnnouncement, 12000); // 公告每 12 秒同步檢查一次
+setInterval(() => { if (started) saveGame(true); }, 15000); // 每 15 秒自動雲端存檔
+
+/* ===== 管理員玩家資料管理 ===== */
+let cachedAdminPlayers = {};
+async function loadPublicPlayers() {
+  try { publicPlayersCache = await dbRequest('players') || {}; renderRankings(); updateDbStatus(true); }
+  catch (e) { updateDbStatus(false, e.message); }
+}
+function safeText(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+async function loadAdminPlayers() {
+  if (!isAdmin) return;
+  const msg = document.getElementById('playerManagerMsg');
+  const select = document.getElementById('playerSelect');
+  msg.textContent = '正在讀取 Firebase 玩家資料……';
+  try {
+    cachedAdminPlayers = await dbRequest('players') || {};
+    const q = (document.getElementById('playerSearch').value || '').trim().toLowerCase();
+    const entries = Object.entries(cachedAdminPlayers).filter(([id,d]) => d && (!q || String(d.playerName || '').toLowerCase().includes(q) || id.toLowerCase().includes(q)));
+    select.innerHTML = '<option value="">請選擇玩家（' + entries.length + ' 位）</option>' + entries.map(([id,d]) => '<option value="' + safeText(id) + '">' + safeText(d.playerName || '未命名玩家') + '｜金幣 ' + Number(d.coins || 0) + '</option>').join('');
+    msg.textContent = '已讀取 ' + entries.length + ' 位玩家。資料來自 Firebase。';
+    updateDbStatus(true);
+    if (entries.length) { select.value = entries[0][0]; showAdminPlayer(entries[0][0]); } else document.getElementById('playerDataDetails').textContent = '目前資料庫還沒有玩家存檔。玩家開始遊戲並自動存檔後，就會出現在這裡。';
+  } catch (e) { msg.textContent = '讀取玩家清單失敗：' + e.message; updateDbStatus(false, e.message); }
+}
+function showAdminPlayer(id) {
+  if (!isAdmin || !id) return;
+  const d = cachedAdminPlayers[id]; if (!d) return;
+  const slimes = Array.isArray(d.collection) ? d.collection : [];
+  const rarityNames = {common:'普通',rare:'稀有',uncommon:'罕見',legend:'傳奇',myth:'神話',admin:'管理員'};
+  const slimeHtml = slimes.length ? slimes.map(x => '<li>' + safeText(x.name || '未命名史萊姆') + '（' + safeText(rarityNames[x.rarity] || x.rarity || '未知') + '）' + (x.inPen ? '・圍欄中' : '') + '</li>').join('') : '<li>尚無史萊姆</li>';
+  const cardCount = Object.values(d.packs || {}).reduce((a,b) => a + Number(b || 0), 0);
+  document.getElementById('playerDataDetails').innerHTML = '<b>玩家：' + safeText(d.playerName || '未命名玩家') + '</b><br>玩家 ID：' + safeText(id) + '<br>金幣：' + Number(d.coins || 0) + '<br>史萊姆數量：' + slimes.length + '<br>已領取卡包：' + cardCount + '<br>卡片收藏：' + slimes.length + ' 張／隻<br>農場等級：' + (d.level || '尚未設定') + '<br>最後存檔：' + safeText(d.savedAt ? new Date(d.savedAt).toLocaleString() : '尚無記錄') + '<br><b>史萊姆清單</b><ul>' + slimeHtml + '</ul>';
+}
+document.getElementById('refreshPlayersBtn').onclick = loadAdminPlayers;
+document.getElementById('playerSearch').addEventListener('input', () => { if (isAdmin) loadAdminPlayers(); });
+document.getElementById('playerSelect').onchange = e => showAdminPlayer(e.target.value);
+
+/* ===== 管理員 ===== */
+function enterAdmin() {
+  isAdmin = true;
+  document.getElementById('adminGate').classList.add('hidden');
+  document.getElementById('adminPanel').classList.remove('hidden');
+  loadAdminPlayers();
+  const t = document.getElementById('oddsTable');
+  let h = '<tr><th>卡包</th><th>普通</th><th>稀有</th><th>罕見</th><th>傳奇</th><th>神話</th></tr>';
+  Object.keys(ODDS).forEach(k => {
+    h += '<tr><td>' + RARITY[k].name + '</td>' + ['common','rare','uncommon','legend','myth'].map(x => '<td>' + ODDS[k][x] + '%</td>').join('') + '</tr>';
+  });
+  t.innerHTML = h;
+}
+document.getElementById('adminBtn').onclick = () => {
+  const pw = document.getElementById('adminPw');
+  if (pw.value === ADMIN_PASSWORD) { enterAdmin(); }
+  pw.value = '';
+};
+document.getElementById('adminPw').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('adminBtn').click(); });
+document.getElementById('adminOut').onclick = () => {
+  isAdmin = false;
+  document.getElementById('adminPanel').classList.add('hidden');
+  document.getElementById('adminGate').classList.remove('hidden');
+};
+document.getElementById('giveAdminPack').onclick = async () => {
+  if (!isAdmin) return;
+  addMail('管理員補給卡包', 'admin', 1);
+  say('msg', '已寄出一包管理員卡包到你的「📬 信箱」！', true);
+  if (started) await saveGame(true);
+};
+document.getElementById('admSend').onclick = async () => {
+  if (!isAdmin) return;
+  const targetName = document.getElementById('admTarget').value.trim();
+  const rarity = document.getElementById('admRarity').value;
+  const count = Math.max(1, Math.min(99, Number(document.getElementById('admCount').value || 1)));
+  const msg = document.getElementById('admMsg');
+  if (!targetName) { msg.textContent = '請輸入玩家名稱。'; return; }
+  try {
+    const players = await dbRequest('players') || {};
+    const match = Object.entries(players).find(([,p]) => p && String(p.playerName || '').toLowerCase() === targetName.toLowerCase());
+    if (!match) { msg.textContent = '找不到這位玩家，請確認名稱或請對方先開始並儲存遊戲。'; return; }
+    const [targetId, targetData] = match;
+    const data = {...targetData};
+    data.mailbox = Array.isArray(data.mailbox) ? data.mailbox : [];
+    let nextId = Number(data.nextMailId || (data.mailbox.length + 1));
+    data.mailbox.unshift({id:nextId++, title:'管理員發放獎勵', rarity, count, claimed:false});
+    data.nextMailId = nextId;
+    data.savedAt = new Date().toISOString();
+    await dbRequest('players/' + targetId, 'PUT', data);
+    msg.textContent = '已成功寄送 ' + (RARITY[rarity]?.name || rarity) + '卡包 x' + count + ' 給「' + targetName + '」。';
+    await loadAdminPlayers();
+  } catch (e) { msg.textContent = '發放失敗：' + e.message; updateDbStatus(false, e.message); }
+};
+// 其他介面按鈕也有輕微點擊音；照顧按鈕使用各自的專屬音效，避免重複播放。
+document.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button || ['feedSlimeBtn','cleanSlimeBtn','petSlimeBtn'].includes(button.id) || button.disabled) return;
+  playCareSound('ui');
+});
+
+</script>
+</body>
+</html>
